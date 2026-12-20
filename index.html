@@ -307,6 +307,20 @@ button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulati
 @keyframes slash{0%{opacity:1;transform:translateX(-70%)}70%{opacity:1}100%{opacity:0;transform:translateX(70%)}}
 #stage.punch>#scene,#stage.punch>#vid{animation:punch2 .42s cubic-bezier(.2,.8,.2,1)}
 @keyframes punch2{0%{transform:translate(5cqw,-2.5cqw) scale(1.2);filter:url(#chroma)}22%{transform:translate(-3.5cqw,2cqw) scale(1.12);filter:url(#chroma)}45%{transform:translate(2cqw,-1cqw) scale(1.06);filter:url(#chroma)}70%{transform:translate(-1cqw,.5cqw) scale(1.02)}100%{transform:none}}
+/* ---- Kalorant mini-game (original parody UI: teal and lime) ---- */
+#kal{z-index:4;pointer-events:auto;background:radial-gradient(circle at 50% 42%,#17424a,#06141a 75%);animation:up .22s cubic-bezier(.2,1.2,.3,1)}
+#kal::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 0 9.6cqw,rgba(190,255,90,.09) 9.6cqw 10cqw),repeating-linear-gradient(90deg,transparent 0 9.6cqw,rgba(190,255,90,.09) 9.6cqw 10cqw)}
+#kalBg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#kalHud{position:absolute;left:0;right:0;top:0;padding:calc(3cqw + env(safe-area-inset-top,0px)) 4cqw 3cqw;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(#000c,transparent);pointer-events:none!important;font:800 4cqw var(--body);color:#c8ff5a}
+#kalHud b{font:400 7cqw/1 var(--disp);color:#fff;letter-spacing:.6cqw;text-shadow:.5cqw .5cqw 0 #0fa3a3}
+#kalX{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);font:400 12cqw/1 monospace;color:#c8ff5a;opacity:.8;pointer-events:none!important}
+#kalT{position:absolute;inset:14% 0 30% 0;pointer-events:none!important}
+.tgt{position:absolute;width:18cqw;height:18cqw;font-size:12cqw;line-height:1;display:grid;place-items:center;pointer-events:auto;animation:tgt .95s ease-out forwards}
+@keyframes tgt{0%{transform:scale(.2)}15%{transform:scale(1.1)}80%{transform:scale(1);opacity:1}100%{transform:scale(.6);opacity:0}}
+#kalWarn{position:absolute;left:0;right:0;bottom:34%;text-align:center;font:400 7.5cqw/1 var(--disp);color:#fff;-webkit-text-stroke:.7cqw var(--sindoor);paint-order:stroke fill;animation:blink .3s steps(2) infinite;pointer-events:none!important}
+#kalAlt{position:absolute;left:8%;right:8%;bottom:calc(11% + env(safe-area-inset-bottom,0px));min-height:24cqw;font:800 10cqw/1 var(--body);color:var(--ink);background:var(--paper);border:1cqw solid var(--ink);
+  border-radius:3cqw;box-shadow:1.2cqw 1.6cqw 0 var(--haldi),0 0 10cqw var(--sindoor);overflow:hidden;animation:pulse .28s infinite alternate}
+#kalBar{position:absolute;left:0;bottom:0;height:2.4cqw;width:100%;background:var(--sindoor);transform-origin:0 50%;transform:scaleX(var(--k,1))}
 /* ---- v2: labelled meters, lamp hide, chappal parry, tutorial, bed torch, splash ---- */
 #prod{left:4%;right:4%;top:calc(1.4% + env(safe-area-inset-top,0px))}
 #prod label{font-size:2.8cqw}
@@ -394,6 +408,10 @@ button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulati
     <button class="bz" data-b="rat" style="left:83%;top:56%;width:17%;height:13%" aria-label="rat"></button>
     <button class="bz" data-b="wallet" style="left:55%;top:74%;width:37%;height:15%" aria-label="wallet"></button>
     <div id="bedMask"></div><div id="bedTitle">🔦 TORCH GHUMAO · ₹200 DHOONDO</div></div>
+  <div id="kal" class="ov hide"><img id="kalBg" src="assets/kalorant.jpg" alt="" draggable="false" onerror="this.remove()">
+    <div id="kalHud"><b>KALORANT</b><span id="kalK">ELIMS 0</span></div><div id="kalX">＋</div><div id="kalT"></div>
+    <div id="kalWarn" class="hide">👣 MUMMY AA RAHI HAI!</div>
+    <button id="kalAlt" class="hide">ALT + TAB<i id="kalBar"></i></button></div>
   <div id="tut" class="ov hide"><div class="card"><small id="tutN"></small><h3 id="tutH"></h3><p id="tutP"></p>
     <div class="row"><button class="chip" id="tutSkip" style="flex:.45">Skip</button><button class="chip go" id="tutNext"></button></div></div></div>
   <div id="bugs"></div>

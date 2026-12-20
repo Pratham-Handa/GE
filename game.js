@@ -180,7 +180,7 @@ function show(name) {
 function clearNight() {
   ['momtell', 'mompeak', 'wifi', 'ringing', 'fooddue', 'blackout', 'danger', 'neon', 'clip', 'cine', 'ink', 'ink2'].forEach(c => stage.classList.remove(c));
   scene.classList.remove('sleep', 'bed');
-  ['reels', 'call', 'food', 'tut', 'bedOv'].forEach(i => $('#' + i).classList.add('hide'));
+  ['reels', 'call', 'food', 'tut', 'bedOv', 'kal'].forEach(i => $('#' + i).classList.add('hide'));
   document.querySelectorAll('.flyer').forEach(e => e.remove()); document.querySelectorAll('.tutHi').forEach(e => e.classList.remove('tutHi'));
   $('#bugs').innerHTML = ''; $('#bits').innerHTML = ''; toastEl.innerHTML = '';
   document.querySelectorAll('.spot').forEach(e => e.remove());
@@ -234,7 +234,7 @@ function fmtClock(t) {
   return { hm: (h24 % 12 || 12) + ':' + String(m).padStart(2, '0'), ap: h24 >= 12 ? 'PM' : 'AM' };
 }
 function blocked() {
-  return G.hidden || G.blackout > 0 || G.busy > 0 || G.frozen || !!G.reels || (G.food && ['apps', 'cash', 'paid'].includes(G.food.stage));
+  return G.hidden || G.blackout > 0 || G.busy > 0 || G.frozen || !!G.reels || !!G.game || (G.food && ['apps', 'cash', 'paid'].includes(G.food.stage));
 }
 function setCoding(on) {
   G.coding = on; $('#hsLaptop') && $('#hsLaptop').classList.toggle('hold', on);
@@ -276,6 +276,7 @@ function tick(dt) {
   if (G.delivery > 0) { G.delivery -= dt; if (G.delivery <= 0) riderCall(); }
   if (G.eatAt && G.t >= G.eatAt) { G.eatAt = 0; G.hunger = 100; bondAdd(-5); A.good(); toast('Bahar ka khaana. Mummy ne dekh liya. Bond -5'); G.food = null; }
   if (G.boss && live) bossTick(dt);
+  if (G.game && live) gameTick(dt);
 
   if (!G.bossDone && !G.boss && G.t >= T.bossAt) bossStart();
   if (G.t >= G.next && G.t < T.bossAt - 2) G.next = G.t + (spawn() ? gap() : 0.8); // blocked by an overlap: retry shortly
@@ -292,9 +293,9 @@ const ramp = () => clamp(G.t / T.bossAt, 0, 1);
 const gap = () => T.gapStart + (T.gapEnd - T.gapStart) * ramp() + rnd(-0.4, 0.4);
 const cap = () => (G.t < 25 ? 1 : G.t < 55 ? 2 : 3);
 const foodModal = () => !!(G.food && ['apps', 'cash', 'paid'].includes(G.food.stage));
-function active() { return (G.mom || G.throw ? 1 : 0) + (G.reels ? 1 : 0) + (G.call ? 1 : 0) + (G.wifi ? 1 : 0) + (G.batt ? 1 : 0) + (G.boss ? 1 : 0) + (foodModal() ? 1 : 0); }
+function active() { return (G.mom || G.throw ? 1 : 0) + (G.reels ? 1 : 0) + (G.call ? 1 : 0) + (G.wifi ? 1 : 0) + (G.batt ? 1 : 0) + (G.boss ? 1 : 0) + (foodModal() ? 1 : 0) + (G.game ? 1 : 0); }
 function canSpawn(k) {
-  if (G.frozen) return false;
+  if (G.frozen || G.game) return false; // nothing new while the Kalorant screen covers the room
   const momBusy = !!(G.mom || G.throw);
   if (k === 'mom') return !momBusy && !G.hidden && !foodModal() && !G.reels && G.blackout <= 0; // lamp must be visible and tappable
   if (k === 'reels') return !G.reels && !foodModal() && !G.call && !momBusy;                    // reels cover the room
@@ -412,10 +413,40 @@ function kalCall() {
   if (G.call) return;
   G.call = { kind: 'kal', t: 0, ringT: 0 }; $('#phoneScr').textContent = 'BUNTY';
   showCall('📞 Bunty · Kalorant squad', '"Bhai bas ek game!"', [
-    ['Accept', () => { endCall(); G.kal++; G.p -= 10; bondAdd(-8); cutin('EK GAME = 40 MIN', 'red'); A.bad(); }, 'ok'],
+    ['Accept', () => { endCall(); G.kal++; bondAdd(-8); gameStart(); }, 'ok'],
     ['Decline', () => { endCall(); bondAdd(-3); toast('Bunty: "Noob." Bond -3'); }, 'go']
   ]);
 }
+/* ---- Kalorant: the screen becomes the game. Shoot targets for dopamine. After 3 sec Mummy comes:
+   ALT+TAB in time and you are back at work; miss it and the chappal sequence plays. ---- */
+const KAL = { altAt: 3, altWindow: 1.4 };
+function gameStart() {
+  G.game = { t: 0, sp: 0, kills: 0, alt: false, altT: 0, steps: 0 }; setCoding(false);
+  $('#kalAlt').classList.add('hide'); $('#kalWarn').classList.add('hide'); $('#kalT').innerHTML = ''; $('#kalK').textContent = 'ELIMS 0';
+  $('#kal').classList.remove('hide'); A.good(); cutin('EK GAME BAS!', 'red');
+}
+function gameTick(dt) {
+  const g = G.game; g.t += dt; g.sp -= dt;
+  if (g.sp <= 0) { g.sp = 0.42; kalTarget(); }
+  if (!g.alt && g.t >= KAL.altAt) { g.alt = true; $('#kalAlt').classList.remove('hide'); $('#kalWarn').classList.remove('hide'); A.knock(); vib(60); }
+  if (g.alt) {
+    g.altT += dt; if (g.steps < 3 && g.altT >= g.steps * 0.4) { g.steps++; A.step(); vib(25); }
+    $('#kalBar').style.setProperty('--k', Math.max(0, 1 - g.altT / KAL.altWindow).toFixed(3));
+    if (g.altT >= KAL.altWindow) { gameEnd(); momBurst(); } // too slow: Mummy saw the game
+  }
+}
+function kalTarget() {
+  const e = document.createElement('button'); e.className = 'tgt'; e.textContent = '🎯';
+  e.style.left = rnd(4, 78) + '%'; e.style.top = rnd(2, 78) + '%';
+  e.addEventListener('pointerdown', ev => { ev.stopPropagation(); if (!G.game) return; e.remove(); G.game.kills++; G.dop += 5; cls($('#dopa'), 'bump', 260); A.tap(); vib(12); $('#kalK').textContent = 'ELIMS ' + G.game.kills; });
+  e.addEventListener('animationend', () => e.remove()); $('#kalT').append(e);
+}
+function gameEnd() { G.game = null; $('#kal').classList.add('hide'); }
+$('#kalAlt').addEventListener('pointerdown', e => {
+  e.stopPropagation(); if (!G.game || !G.game.alt || G.mode !== 'night') return;
+  gameEnd(); G.parries++; G.p += 10; bondAdd(2); A.good(); flash('gold'); punch(); cutin('ALT+TAB!', 'gold');
+  toast('Mummy: "Padh raha hai mera beta." Bond +2');
+});
 function riderCall() {
   if (G.reels) reelsEnd();
   G.delivery = 0; if (G.call) endCall();
@@ -441,7 +472,7 @@ function chargerTap() { if (!G.batt) return toast('Charger laga hua hai.'); endB
 
 /* ---- Hunger, Bomato / Chiwgy (SPEC 7) ---- */
 function hungerTap() {
-  if (G.mom || G.throw) return toast('Pehle Mummy se bacho!');
+  if (G.mom || G.throw || G.game) return toast(G.game ? 'Game ke beech mein?!' : 'Pehle Mummy se bacho!');
   if (G.reels) return toast('Pehle reels band karo.');
   if (G.food) return toast(G.food.stage === 'wait' ? 'Order aa raha hai: ' + Math.ceil(G.delivery) + ' sec' : 'Ruko...');
   if (!G.foodSkipped) { G.busy = 2.5; setCoding(false); G.hunger = 100; bondAdd(5); A.good(); return toast('Mummy: "Ab yaad aayi? Lo, garam hai." Bond +5'); }
@@ -477,7 +508,7 @@ const TUT = [
   { hi: ['#clock'], h: '⏰ 90 SECOND KI RAAT', p: 'Ghadi 11:30 PM se 8:00 AM tak chalegi. Subah tak tike rahe to jeet.' },
   { hs: ['lamp', 'door'], h: '👣 MUMMY AAYEGI', p: 'Kadam sunai dein aur darwaza chamke: LAMP tap karo, so jao. Late hue? Chappal udti aayegi. Use TAP karke PARRY karo. Miss hui to GAME OVER!' },
   { hi: ['#bond'], h: '❤️ BOND', p: 'Ghar aur doston se rishta. Chappal khayi, Bunty ka call kaata ya bahar ka khaana mangaya to girta hai. Subah 60+ raha to Home Cooked ending.' },
-  { hs: ['phone'], hi: ['#dopa'], h: '📱 REELS AUR CALLS', p: 'Reels swipe karo to DOPAMINE (score) badhta hai, par 6 sec baad productivity girti hai. ✕ se band karo. Bunty ka call: Accept ya Decline.' },
+  { hs: ['phone'], hi: ['#dopa'], h: '📱 REELS AUR CALLS', p: 'Reels swipe karo to DOPAMINE (score) badhta hai, par 6 sec baad productivity girti hai. ✕ se band karo. Bunty ka call Accept kiya to KALORANT khulega: targets maaro, par Mummy aaye to ALT+TAB dabao!' },
   { hs: ['router', 'charger', 'chai'], hi: ['#foodM'], h: '✨ JO CHAMKE, TAP KARO', p: 'Router ×5 tap, charger tap. FOOD meter khaali hone lage to 🍽 button dabao. Chai cup tumhara power-up hai.' }
 ];
 const hsEl = id => $('#hs' + id[0].toUpperCase() + id.slice(1));
@@ -578,7 +609,7 @@ function render() {
   const bf = $('#bondFill'); bf.style.width = clamp(G.bond, 0, 100) + '%'; bf.classList.toggle('good', G.bond >= 60);
   if (G.reels) $('#reelT').textContent = G.reels.t < T.reelsGrace ? 'FREE ' + Math.ceil(T.reelsGrace - G.reels.t) + 's' : 'PRODUCTIVITY GIR RAHI HAI!';
   stage.classList.toggle('danger', low); stage.classList.toggle('blackout', G.blackout > 0);
-  stage.classList.toggle('neon', !!G.reels || !!(G.call && G.call.kind === 'kal'));
+  stage.classList.toggle('neon', !!G.reels || !!G.game || !!(G.call && G.call.kind === 'kal'));
   stage.classList.toggle('fooddue', !G.call && G.foodSkipped && !G.food && G.hunger < T.hungerLow + 10);
   const parts = [];
   if (G.cur) parts.push('<div class="pill">' + (G.cur === 'chai' ? '☕' : '⚡') + ' ×' + G.sips + '</div>');
@@ -702,7 +733,7 @@ if (DEBUG || SHEET) {
   add('Mom intro', begin); add('Tutorial', () => { clearNight(); G = newG(); tutorial(); }); add('Bed', () => { quickNight(true); G.food = { stage: 'apps' }; pickApp('Bomato'); }); add('Night', () => quickNight()); add('Board', () => openBoard());
   add('INTERRUPTIONS');
   add('Mom', () => { needNight(); momStart(); }); add('Reels', () => { needNight(); reelsStart(); });
-  add('Call', () => { needNight(); kalCall(); }); add('Wi-Fi', () => { needNight(); wifiStart(); });
+  add('Call', () => { needNight(); kalCall(); }); add('Kalorant', () => { needNight(); gameStart(); G.game.t = 2.6; }); add('Wi-Fi', () => { needNight(); wifiStart(); });
   add('Battery', () => { needNight(); battStart(); }); add('Boss', () => { needNight(); if (!G.boss) bossStart(); });
   add('Hungry+apps', () => { quickNight(true); }); add('Rider', () => { needNight(); G.food = { app: 'Bomato', stage: 'wait' }; riderCall(); });
   add('IMPACT / FX');
