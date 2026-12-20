@@ -178,14 +178,14 @@ function show(name) {
   $('#dlg').classList.toggle('hide', name !== 'intro');
 }
 function clearNight() {
-  ['momtell', 'mompeak', 'wifi', 'ringing', 'fooddue', 'blackout', 'danger', 'neon', 'clip', 'cine', 'ink', 'ink2'].forEach(c => stage.classList.remove(c));
+  ['momtell', 'mompeak', 'wifi', 'ringing', 'fooddue', 'blackout', 'danger', 'neon', 'clip', 'cine', 'ink', 'ink2', 'over', 'lose', 'win', 'zoom'].forEach(c => stage.classList.remove(c));
   scene.classList.remove('sleep', 'bed');
   ['reels', 'call', 'food', 'tut', 'bedOv', 'kal'].forEach(i => $('#' + i).classList.add('hide')); stage.classList.remove('gaming');
   document.querySelectorAll('.flyer').forEach(e => e.remove()); document.querySelectorAll('.tutHi').forEach(e => e.classList.remove('tutHi'));
   $('#bugs').innerHTML = ''; $('#bits').innerHTML = ''; toastEl.innerHTML = '';
   document.querySelectorAll('.spot').forEach(e => e.remove());
   document.querySelectorAll('.hs').forEach(e => e.classList.remove('pulse', 'red', 'hold'));
-  $('#hint').classList.add('hide');
+  $('#hint').classList.add('hide'); calloutEl.className = ''; $('#overSub').classList.remove('on');
 }
 
 /* ---------------- Mom intro (SPEC 4) ---------------- */
@@ -631,12 +631,23 @@ const ENDINGS = {
   chappal: { name: 'Chappal Ending', kick: 'ENDING 3 · चप्पल',       img: 'assets/end_chappal.jpg', line: 'Parry miss. Chappal ne apna kaam kar diya.', bonus: 0 },
   kal:     { name: 'Kal Pakka',      kick: 'ENDING 4 · कल पक्का',    img: 'assets/room_ink.jpg',   line: 'Productivity: 0. "Kal pakka karunga."', bonus: 0 }
 };
+// The ending beat: freeze on the moment (ink room, slow zoom, letterbox, stamped callout) and hold
+// before the result card slides in, so the loss or the win lands.
+const OVER = {
+  chappal: ['खेल ख़त्म!', 'CHAPPAL ENDING'], kal: ['कल पक्का...', 'PRODUCTIVITY ZERO'],
+  home: ['सुबह हो गई!', '8:00 AM · SHIP HO GAYA'], silent: ['सुबह हो गई!', '8:00 AM · SHIP HO GAYA']
+};
 function end(kind) {
   if (G.ended) return; G.ended = true; G.mode = 'over'; G.endKind = kind; setCoding(false);
-  const go = () => { clearNight(); showResult(kind); };
-  if (kind === 'chappal') { A.bad(); setTimeout(go, 350); }
-  else if (kind === 'kal') { A.bad(); shake(); stage.classList.add('ink'); callout('कल पक्का...'); setTimeout(go, 900); }
-  else { A.win(); flash('gold'); callout('8:00 AM!'); setTimeout(go, 800); }
+  const lose = kind === 'chappal' || kind === 'kal', o = OVER[kind];
+  ['reels', 'call', 'food', 'bedOv', 'kal'].forEach(i => $('#' + i).classList.add('hide')); $('#bugs').innerHTML = ''; toastEl.innerHTML = '';
+  clearTimeout(cineT); stage.classList.remove('ink2', 'zoom', 'danger', 'neon', 'gaming'); $('#hint').classList.add('hide');
+  stage.classList.add('over', lose ? 'lose' : 'win'); if (lose) stage.classList.add('ink');
+  calloutEl.textContent = o[0]; calloutEl.className = 'sm over';
+  const sub = $('#overSub'); sub.textContent = o[1]; cls(sub, 'on');
+  if (lose) { A.duck(0.12); A.boom(); A.tone(520, 1.6, 'sawtooth', 0.13, 50); A.tone(98, 1.8, 'sine', 0.35, 49, 0.2); flash('red'); shake(); vib([0, 220, 90, 320]); }
+  else { A.win(); A.bell(); flash('gold'); cls(mudraEl, 'on', 820); vib([0, 60, 60, 60, 60, 200]); }
+  setTimeout(() => { clearNight(); showResult(kind); }, lose ? 1900 : 1600);
 }
 function showResult(kind) {
   const e = ENDINGS[kind], c = fmtClock(G.t);
@@ -744,7 +755,7 @@ if (DEBUG || SHEET) {
   add('Chappal', () => { needNight(); G.chappal = 1; end('chappal'); }); add('Kal Pakka', () => { needNight(); G.p = 0; end('kal'); });
   add('TIME');
   add('Sim', () => { quickNight(); G.next = T.quiet; for (const k in clips) clips[k].ok = false; for (let i = 0; i < 1800 && G.mode === 'night'; i++) tick(0.05); console.warn('sim end t=' + G.t.toFixed(1) + ' chappal=' + G.chappal + ' p=' + G.p.toFixed(0)); });
-  add('HitTest', () => { quickNight(); for (const k in clips) clips[k].ok = false; G.p = 30; G.t = 89.5; throwChappal(); for (let i = 0; i < 60 && G.mode === 'night'; i++) tick(0.05); console.warn('hittest mode=' + G.mode + ' ended=' + G.ended); setTimeout(() => console.warn('hittest final mode=' + G.mode + ' kind=' + G.endKind + ' result=' + !$('#result').classList.contains('hide')), 2500); });
+  add('HitTest', () => { quickNight(); for (const k in clips) clips[k].ok = false; G.p = 30; G.t = 89.5; throwChappal(); for (let i = 0; i < 60 && G.mode === 'night'; i++) tick(0.05); console.warn('hittest mode=' + G.mode + ' ended=' + G.ended); setTimeout(() => console.warn('hittest final mode=' + G.mode + ' kind=' + G.endKind + ' result=' + !$('#result').classList.contains('hide')), 4500); });
   add('+15s', () => { G.t += 15; }); add('Auto spawn', () => { G.next = G.t + 1; });
   document.body.append(d);
   const go = Q.get('go'); // e.g. ?sheet=1&go=Night,Mom runs those buttons on load
