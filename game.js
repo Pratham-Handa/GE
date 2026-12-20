@@ -180,7 +180,7 @@ function show(name) {
 function clearNight() {
   ['momtell', 'mompeak', 'wifi', 'ringing', 'fooddue', 'blackout', 'danger', 'neon', 'clip', 'cine', 'ink', 'ink2'].forEach(c => stage.classList.remove(c));
   scene.classList.remove('sleep', 'bed');
-  ['reels', 'call', 'food', 'tut', 'bedOv', 'kal'].forEach(i => $('#' + i).classList.add('hide'));
+  ['reels', 'call', 'food', 'tut', 'bedOv', 'kal'].forEach(i => $('#' + i).classList.add('hide')); stage.classList.remove('gaming');
   document.querySelectorAll('.flyer').forEach(e => e.remove()); document.querySelectorAll('.tutHi').forEach(e => e.classList.remove('tutHi'));
   $('#bugs').innerHTML = ''; $('#bits').innerHTML = ''; toastEl.innerHTML = '';
   document.querySelectorAll('.spot').forEach(e => e.remove());
@@ -417,17 +417,19 @@ function kalCall() {
     ['Decline', () => { endCall(); bondAdd(-3); toast('Bunty: "Noob." Bond -3'); }, 'go']
   ]);
 }
-/* ---- Kalorant: the screen becomes the game. Shoot targets for dopamine. After 3 sec Mummy comes:
-   ALT+TAB in time and you are back at work; miss it and the chappal sequence plays. ---- */
-const KAL = { altAt: 3, altWindow: 1.4 };
+/* ---- Kalorant: accepting the call swaps the room for the gaming screen (HUD stays on top).
+   Time flies while you play. After 3 sec the door light sparkles on the right: CLICK (ALT+TAB) in time
+   and you are back at the desk; miss it and the chappal sequence plays. ---- */
+const KAL = { altAt: 3, altWindow: 1.4, skip: 4 };
 function gameStart() {
-  G.game = { t: 0, sp: 0, kills: 0, alt: false, altT: 0, steps: 0 }; setCoding(false);
-  $('#kalAlt').classList.add('hide'); $('#kalWarn').classList.add('hide'); $('#kalT').innerHTML = ''; $('#kalK').textContent = 'ELIMS 0';
-  $('#kal').classList.remove('hide'); A.good(); cutin('EK GAME BAS!', 'red');
+  G.game = { t: 0, alt: false, altT: 0, steps: 0, dopT: 0 }; setCoding(false);
+  $('#kalAlt').classList.add('hide'); $('#kalWarn').classList.add('hide'); $('#kalSpark').classList.remove('on');
+  $('#kal').classList.remove('hide'); stage.classList.add('gaming'); A.good(); cutin('EK GAME BAS!', 'red');
 }
 function gameTick(dt) {
-  const g = G.game; g.t += dt; g.sp -= dt;
-  if (g.sp <= 0) { g.sp = 0.42; kalTarget(); }
+  const g = G.game; g.t += dt; g.dopT += dt;
+  if (g.dopT >= 0.25) { g.dopT = 0; G.dop += 2; cls($('#dopa'), 'bump', 200); } // dopamine climbs while you play
+  if (!g.alt && g.t >= KAL.altAt - 0.8) $('#kalSpark').classList.add('on');   // door light sparkles first
   if (!g.alt && g.t >= KAL.altAt) { g.alt = true; $('#kalAlt').classList.remove('hide'); $('#kalWarn').classList.remove('hide'); A.knock(); vib(60); }
   if (g.alt) {
     g.altT += dt; if (g.steps < 3 && g.altT >= g.steps * 0.4) { g.steps++; A.step(); vib(25); }
@@ -435,17 +437,12 @@ function gameTick(dt) {
     if (g.altT >= KAL.altWindow) { gameEnd(); momBurst(); } // too slow: Mummy saw the game
   }
 }
-function kalTarget() {
-  const e = document.createElement('button'); e.className = 'tgt'; e.textContent = '🎯';
-  e.style.left = rnd(4, 78) + '%'; e.style.top = rnd(2, 78) + '%';
-  e.addEventListener('pointerdown', ev => { ev.stopPropagation(); if (!G.game) return; e.remove(); G.game.kills++; G.dop += 5; cls($('#dopa'), 'bump', 260); A.tap(); vib(12); $('#kalK').textContent = 'ELIMS ' + G.game.kills; });
-  e.addEventListener('animationend', () => e.remove()); $('#kalT').append(e);
-}
-function gameEnd() { G.game = null; $('#kal').classList.add('hide'); }
+function gameEnd() { G.game = null; $('#kal').classList.add('hide'); stage.classList.remove('gaming'); }
 $('#kalAlt').addEventListener('pointerdown', e => {
   e.stopPropagation(); if (!G.game || !G.game.alt || G.mode !== 'night') return;
-  gameEnd(); G.parries++; G.p += 10; bondAdd(2); A.good(); flash('gold'); punch(); cutin('ALT+TAB!', 'gold');
-  toast('Mummy: "Padh raha hai mera beta." Bond +2');
+  gameEnd(); G.parries++; bondAdd(2); A.good(); flash('gold'); punch(); cutin('ALT+TAB!', 'gold');
+  G.t = Math.min(G.t + KAL.skip, T.night - 2); // "ek game" ate the clock: you are closer to 8 AM
+  toast('Game mein 40 minute ud gaye! Mummy: "Padh raha hai mera beta."');
 });
 function riderCall() {
   if (G.reels) reelsEnd();
@@ -508,7 +505,7 @@ const TUT = [
   { hi: ['#clock'], h: '⏰ 90 SECOND KI RAAT', p: 'Ghadi 11:30 PM se 8:00 AM tak chalegi. Subah tak tike rahe to jeet.' },
   { hs: ['lamp', 'door'], h: '👣 MUMMY AAYEGI', p: 'Kadam sunai dein aur darwaza chamke: LAMP tap karo, so jao. Late hue? Chappal udti aayegi. Use TAP karke PARRY karo. Miss hui to GAME OVER!' },
   { hi: ['#bond'], h: '❤️ BOND', p: 'Ghar aur doston se rishta. Chappal khayi, Bunty ka call kaata ya bahar ka khaana mangaya to girta hai. Subah 60+ raha to Home Cooked ending.' },
-  { hs: ['phone'], hi: ['#dopa'], h: '📱 REELS AUR CALLS', p: 'Reels swipe karo to DOPAMINE (score) badhta hai, par 6 sec baad productivity girti hai. ✕ se band karo. Bunty ka call Accept kiya to KALORANT khulega: targets maaro, par Mummy aaye to ALT+TAB dabao!' },
+  { hs: ['phone'], hi: ['#dopa'], h: '📱 REELS AUR CALLS', p: 'Reels swipe karo to DOPAMINE (score) badhta hai, par 6 sec baad productivity girti hai. ✕ se band karo. Bunty ka call Accept kiya to KALORANT khulega: dopamine milta hai aur time udta hai, par Mummy aaye to CLICK dabao!' },
   { hs: ['router', 'charger', 'chai'], hi: ['#foodM'], h: '✨ JO CHAMKE, TAP KARO', p: 'Router ×5 tap, charger tap. FOOD meter khaali hone lage to 🍽 button dabao. Chai cup tumhara power-up hai.' }
 ];
 const hsEl = id => $('#hs' + id[0].toUpperCase() + id.slice(1));
@@ -733,7 +730,7 @@ if (DEBUG || SHEET) {
   add('Mom intro', begin); add('Tutorial', () => { clearNight(); G = newG(); tutorial(); }); add('Bed', () => { quickNight(true); G.food = { stage: 'apps' }; pickApp('Bomato'); }); add('Night', () => quickNight()); add('Board', () => openBoard());
   add('INTERRUPTIONS');
   add('Mom', () => { needNight(); momStart(); }); add('Reels', () => { needNight(); reelsStart(); });
-  add('Call', () => { needNight(); kalCall(); }); add('Kalorant', () => { needNight(); gameStart(); G.game.t = 2.6; }); add('Wi-Fi', () => { needNight(); wifiStart(); });
+  add('Call', () => { needNight(); kalCall(); }); add('Kalorant', () => { needNight(); gameStart(); G.game.t = 2.9; }); add('Wi-Fi', () => { needNight(); wifiStart(); });
   add('Battery', () => { needNight(); battStart(); }); add('Boss', () => { needNight(); if (!G.boss) bossStart(); });
   add('Hungry+apps', () => { quickNight(true); }); add('Rider', () => { needNight(); G.food = { app: 'Bomato', stage: 'wait' }; riderCall(); });
   add('IMPACT / FX');
