@@ -1,0 +1,6 @@
+{
+  // Static site: Cloudflare serves index.html, game.js and /assets as-is.
+  "name": "kal-pakka",
+  "compatibility_date": "2025-01-01",
+  "assets": { "directory": "." }
+}
