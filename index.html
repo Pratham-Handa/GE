@@ -367,7 +367,13 @@ button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulati
 #tut{z-index:5}#tut .card small{font:800 2.8cqw var(--body);color:var(--haldi);opacity:.8}
 #tut .card p{font-size:3.9cqw;line-height:1.3}
 .row2{display:flex;gap:2cqw;width:100%}.row2 .ghost{font-size:3.5cqw}
-#splash{z-index:10;cursor:pointer}.tapgo{font:800 5cqw var(--body);letter-spacing:.6cqw;color:var(--haldi);margin-top:10cqw;animation:pulse .7s infinite alternate}
+#splash{z-index:10;cursor:pointer}
+#splash h1{font-size:21cqw}
+#qrBox{margin-top:9cqw;background:var(--paper);color:var(--ink);padding:3cqw 3cqw 2cqw;border:.9cqw solid var(--ink);outline:.5cqw solid var(--paper);box-shadow:1.4cqw 1.8cqw 0 var(--sindoor);transform:rotate(2deg);text-align:center}
+#qr{width:44cqw;height:44cqw}#qr svg{width:100%;height:100%;display:block}
+#qrBox b{display:block;margin-top:1.4cqw;font:400 6cqw/1 var(--disp);color:var(--sindoor)}
+#qrBox span{display:block;font:800 3.2cqw/1.3 var(--body)}
+#splash .tapgo{margin-top:8cqw}.tapgo{font:800 5cqw var(--body);letter-spacing:.6cqw;color:var(--haldi);margin-top:10cqw;animation:pulse .7s infinite alternate}
 #cineV{z-index:10;background:#000}#cineV video{width:100%;height:100%;object-fit:cover}
 #introSkip{position:absolute;right:4%;bottom:calc(4% + env(safe-area-inset-bottom,0px));width:auto;padding:0 6cqw}
 @media (prefers-reduced-motion:reduce){
@@ -462,9 +468,12 @@ button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulati
   </div>
   <div id="board" class="screen solid hide"><h1>Raat ke Raja</h1><div id="boardSrc"></div><ol id="boardList"></ol>
     <button class="big" id="btnBoardPlay">KHELO</button><button class="ghost" id="btnBoardBack">Wapas</button></div>
-  <div id="splash" class="screen solid"><div class="grow"></div><h1>कल पक्का</h1><p class="tapgo">▶ TAP TO BEGIN</p><div class="grow"></div></div>
+  <div id="splash" class="screen solid"><div class="grow"></div><h1>कल पक्का</h1>
+    <div id="qrBox" class="hide"><div id="qr"></div><b>SCAN KARO</b><span>apne phone pe khelo</span></div>
+    <p class="tapgo">▶ TAP TO BEGIN</p><div class="grow"></div></div>
   <div id="cineV" class="hide"><video id="introV" playsinline preload="auto"></video><button id="introSkip" class="ghost">Skip ▸</button></div>
 </div>
+<script src="qrcode.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

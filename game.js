@@ -762,4 +762,12 @@ if (DEBUG || SHEET) {
   if (go) { if (Q.has('nopanel')) d.style.display = 'none'; go.split(',').forEach((l, i) => setTimeout(() => acts[l] && acts[l](), 400 + i * 500)); }
 }
 
+// QR on the opening screen so people nearby can scan and play on their own phone. Generated locally, no network.
+(function () {
+  try {
+    if (typeof qrcode !== 'function' || !/^https?:$/.test(location.protocol)) return;
+    const q = qrcode(0, 'M'); q.addData(location.origin + location.pathname); q.make();
+    $('#qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); $('#qrBox').classList.remove('hide');
+  } catch (e) {}
+})();
 buildHotspots(); loadClips(); show('splash'); requestAnimationFrame(frame);
