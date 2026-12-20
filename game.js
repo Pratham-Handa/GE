@@ -7,6 +7,7 @@ const LEADERBOARD_URL = '';
 // Hotspots in % of the room art (all three room paintings share this layout).
 const HOTSPOTS = {
   laptop:  { x: 8,    y: 45,   w: 37, h: 18 },
+  lamp:    { x: 11,   y: 32.5, w: 24, h: 12.5 },
   door:    { x: 38.5, y: 1,    w: 34, h: 34.5 },
   phone:   { x: 1,    y: 69.5, w: 26, h: 8 },
   router:  { x: 79,   y: 26.5, w: 20, h: 10, tag: 'TAP ×5' },
@@ -16,9 +17,9 @@ const HOTSPOTS = {
 };
 
 const T = {
-  night: 90, quiet: 20, spawnMin: 8, spawnMax: 10, bossAt: 75,
-  gain: 7, drain: 4.5, start: 50,
-  momPeak: 1.5, momPerfect: 0.3, momLate: 0.9, momStay: 1.2,
+  night: 90, quiet: 6, spawnMin: 4, spawnMax: 6, bossAt: 75,
+  gain: 9, drain: 4.5, start: 50,
+  momPeak: 1.5, momLate: 0.5, momStay: 1.0, throwTime: 1.15,
   reelsGrace: 6, reelsDrain: 5, callDrain: 3, callTimeout: 8,
   wifiStall: 5, wifiTaps: 5, battWindow: 4.5, blackout: 3,
   bossHits: 10, bossTime: 13, hungerLow: 30, hungerDrain: 2, delivery: 15
@@ -82,6 +83,7 @@ const A = {
   beep() { this.tone(1700, 0.08, 'square', 0.08); },
   boom() { this.tone(130, 0.6, 'sine', 0.95, 32); this.noise(0.35, 0.4, 500); },
   bell() { this.tone(1320, 1.3, 'sine', 0.3, 0, 0.05); this.tone(1980, 0.9, 'sine', 0.14, 0, 0.05); this.tone(2640, 0.6, 'sine', 0.07, 0, 0.05); },
+  brainrot() { for (let i = 0; i < 4; i++) { this.noise(0.07, 0.22, 2600, i * 0.11); this.tone(rnd(220, 760), 0.08, 'square', 0.06, 0, i * 0.11); } },
   win() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.25, 'triangle', 0.22, 0, i * 0.12)); }
 };
 
@@ -159,13 +161,13 @@ function newG() {
     quiet: T.quiet, chappal: 0, parries: 0, dop: 0, kal: 0, bossDead: false, bossDone: false,
     coding: false, hidden: false, frozen: false, busy: 0, blackout: 0, boost: 0, crashed: false,
     mom: null, reels: null, call: null, wifi: null, batt: null, boss: null, food: null, delivery: 0, eatAt: 0,
-    next: 0, seq: 0, last: '', ended: false, held: false, keyT: 0, submitted: false, score: 0
+    throw: null, tut: 0, next: 0, seq: 0, last: '', ended: false, held: false, keyT: 0, submitted: false, score: 0
   };
 }
 let G = newG();
 
 /* ---------------- screens ---------------- */
-const screens = ['title', 'intro', 'result', 'board'];
+const screens = ['title', 'intro', 'result', 'board', 'splash'];
 function show(name) {
   screens.forEach(s => $('#' + s).classList.toggle('hide', s !== name));
   $('#hud').classList.toggle('hide', name !== 'night');
@@ -174,7 +176,8 @@ function show(name) {
 function clearNight() {
   ['momtell', 'mompeak', 'wifi', 'ringing', 'fooddue', 'blackout', 'danger', 'neon', 'clip', 'cine', 'ink', 'ink2'].forEach(c => stage.classList.remove(c));
   scene.classList.remove('sleep', 'bed');
-  ['reels', 'call', 'food'].forEach(i => $('#' + i).classList.add('hide'));
+  ['reels', 'call', 'food', 'tut', 'bedOv'].forEach(i => $('#' + i).classList.add('hide'));
+  document.querySelectorAll('.flyer').forEach(e => e.remove()); document.querySelectorAll('.tutHi').forEach(e => e.classList.remove('tutHi'));
   $('#bugs').innerHTML = ''; $('#bits').innerHTML = ''; toastEl.innerHTML = '';
   document.querySelectorAll('.spot').forEach(e => e.remove());
   document.querySelectorAll('.hs').forEach(e => e.classList.remove('pulse', 'red', 'hold'));
@@ -212,8 +215,8 @@ function beat2() {
   ]);
 }
 // Mom's parting line, then the night starts. Short so replay stays instant.
-function leave(line) { chips.innerHTML = ''; $('#skip').classList.add('hide'); say('MUMMY', line.replace(/^Mummy: /, '').replace(/"/g, '')); setTimeout(() => { if (G.mode === 'intro') startNight(); }, 1100); }
-$('#skip').onclick = () => { A.tap(); G.cur = null; G.sips = 0; G.bond = 50; G.hunger = 50; G.hungerRate = 0.8; startNight(); };
+function leave(line) { chips.innerHTML = ''; $('#skip').classList.add('hide'); say('MUMMY', line.replace(/^Mummy: /, '').replace(/"/g, '')); setTimeout(() => { if (G.mode === 'intro') afterIntro(); }, 1100); }
+$('#skip').onclick = () => { A.tap(); G.cur = null; G.sips = 0; G.bond = 50; G.hunger = 50; G.hungerRate = 0.8; afterIntro(); };
 
 /* ---------------- night ---------------- */
 function startNight() {
@@ -227,7 +230,7 @@ function fmtClock(t) {
   return { hm: (h24 % 12 || 12) + ':' + String(m).padStart(2, '0'), ap: h24 >= 12 ? 'PM' : 'AM' };
 }
 function blocked() {
-  return G.hidden || G.blackout > 0 || G.busy > 0 || G.frozen || !!G.reels || (G.food && (G.food.stage === 'apps' || G.food.stage === 'cash'));
+  return G.hidden || G.blackout > 0 || G.busy > 0 || G.frozen || !!G.reels || (G.food && ['apps', 'cash', 'paid'].includes(G.food.stage));
 }
 function setCoding(on) {
   G.coding = on; $('#hsLaptop') && $('#hsLaptop').classList.toggle('hold', on);
@@ -253,6 +256,7 @@ function tick(dt) {
     G.crashed = true; G.p -= 10; flash('red'); shake(); toast('Caffeine crash! Aankhein band ho rahi hain...'); spawn();
   }
   if (G.mom) momTick(dt);
+  if (G.throw) throwTick(dt);
   if (G.reels) { G.reels.t += dt; if (G.reels.t > T.reelsGrace) { G.p -= T.reelsDrain * dt; $('#reelTop').classList.add('late'); } }
   if (G.call) {
     G.call.t += dt; G.p -= T.callDrain * dt; G.call.ringT -= dt;
@@ -278,8 +282,8 @@ function tick(dt) {
 
 const ORDER = ['mom', 'reels', 'wifi', 'call', 'battery'];
 function canSpawn(k) {
-  const foodModal = G.food && (G.food.stage === 'apps' || G.food.stage === 'cash');
-  if (k === 'mom') return !G.mom && !G.hidden && !foodModal;
+  const foodModal = G.food && ['apps', 'cash', 'paid'].includes(G.food.stage);
+  if (k === 'mom') return !G.mom && !G.throw && !G.hidden && !foodModal;
   if (k === 'reels') return !G.reels && !foodModal && !G.call;
   if (k === 'call') return !G.call && !G.reels;
   if (k === 'wifi') return !G.wifi;
@@ -298,74 +302,82 @@ function spawn(force) {
   ({ mom: momStart, reels: reelsStart, call: kalCall, wifi: wifiStart, battery: battStart })[k]();
 }
 
-/* ---- Mom at door: footsteps, then the tell. Tap the door = ALT+TAB ---- */
+/* ---- Mom: footsteps -> switch the lamp off and fake sleep. Too late -> she throws, and you parry the chappal mid-air ---- */
 function momStart() {
-  if (G.mom) return;
+  if (G.mom || G.throw) return;
   G.mom = { t: 0, steps: 0, peaked: false };
-  stage.classList.add('momtell'); scene.style.setProperty('--ring', 3);
+  stage.classList.add('momtell'); $('#hsLamp').classList.add('pulse');
 }
 function momTick(dt) {
   const m = G.mom; m.t += dt;
   if (m.steps < 3 && m.t >= m.steps * 0.5) { m.steps++; A.step(); vib(25); }
-  scene.style.setProperty('--ring', Math.max(1, 1 + (T.momPeak - m.t) / T.momPeak * 2).toFixed(2));
   if (!m.peaked && m.t >= T.momPeak) { m.peaked = true; stage.classList.add('mompeak'); A.knock(); vib(60); }
-  if (G.hidden) { if (m.t >= T.momPeak + T.momStay) { momEnd(); toast('Mummy: "So gaya... accha baccha."'); A.good(); } }
-  else if (m.t >= T.momPeak + T.momLate) momCaught();
+  if (G.hidden) { if (m.t >= T.momPeak + T.momStay) { momEnd(); bondAdd(2); toast('Mummy: "So gaya... accha baccha." Bond +2'); A.good(); } }
+  else if (m.t >= T.momPeak + T.momLate) momBurst();
 }
-function momEnd() { G.mom = null; G.hidden = false; stage.classList.remove('momtell', 'mompeak'); scene.classList.remove('sleep'); $('#emote').textContent = ''; }
-function doorTap() {
-  const m = G.mom;
-  if (!m) { toast('Darwaza band hai. Abhi ke liye.'); return; }
+function momEnd() { G.mom = null; G.hidden = false; stage.classList.remove('momtell', 'mompeak'); scene.classList.remove('sleep'); $('#emote').textContent = ''; $('#hsLamp').classList.remove('pulse'); }
+function lampTap() {
+  if (!G.mom) return toast('Light chahiye. Andhere mein code nahi hota.');
   if (G.hidden) return;
-  const d = m.t - T.momPeak;
-  if (d >= -0.12 && d <= T.momPerfect) { // perfect parry
-    momEnd(); G.parries++; G.p += 10; impact('प्रहार!', 'parry'); return;
-  }
-  G.hidden = true; setCoding(false); scene.classList.add('sleep'); $('#emote').textContent = 'Zzz'; A.tap();
-  toast(d < 0 ? 'ALT+TAB! Sone ka natak...' : 'Baal baal bache!');
+  G.hidden = true; setCoding(false); scene.classList.add('sleep'); $('#emote').textContent = 'Zzz'; A.tap(); toast('Light off! Sone ka natak...');
 }
-function momCaught() {
-  momEnd(); G.chappal++; G.p -= 25; bondAdd(-10); A.bad(); vib(220); shake();
-  cutin('<span>चप्पल काउंट ' + G.chappal + '/3</span>', 'mom');
-  const n = G.chappal;
-  if (!playClip('burst', { rate: 1.4, after: () => chappalHit(n) })) chappalHit(n);
+function doorTap() { toast(G.mom ? 'Darwaza lock nahi hota! LAMP band karo!' : 'Darwaza band hai. Abhi ke liye.'); }
+function momBurst() {
+  momEnd(); A.bad(); vib(120); cutin('<span>LAPTOP?! IS WAQT?!</span>', 'mom');
+  if (!playClip('burst', { rate: 1.4, after: throwChappal })) throwChappal();
 }
-
-// The thrown chappal arrives in the room and lands on the dev: this is what connects the clip to the game.
-function chappalHit(n) {
+// The thrown chappal flies into the room. Tap it before it lands = parry.
+function throwChappal() {
   if (G.mode !== 'night') return;
-  const f = document.createElement('div'); f.className = 'flyer'; f.textContent = '🩴'; scene.append(f); G.frozen = true;
-  setTimeout(() => {
-    f.remove(); G.frozen = false; callout('चप्पल!'); punch(); flash('red'); speed(350); A.boom(); vib(180); emote('💫');
-    if (n >= 3) setTimeout(() => end('chappal'), 500); else toast('Mummy: "Raat ke 2 baje LAPTOP?!"');
-  }, 250);
+  const f = document.createElement('button'); f.className = 'flyer'; f.textContent = '🩴';
+  f.addEventListener('pointerdown', e => {
+    e.stopPropagation(); if (!G.throw) return;
+    f.remove(); G.throw = null; G.parries++; G.p += 10;
+    impact('प्रहार!', 'parry', () => toast('PARRY! Mummy: "...reflexes to acche hain."'));
+  });
+  scene.append(f); G.throw = { t: 0, el: f }; speed(300); A.tone(300, 0.6, 'sawtooth', 0.12, 900);
+  toast('CHAPPAL AA RAHI HAI! TAP = PARRY!');
+}
+function throwTick(dt) {
+  const th = G.throw; th.t += dt; const k = Math.min(1, th.t / T.throwTime);
+  th.el.style.left = (55 - 9 * k) + '%'; th.el.style.top = (17 + 27 * k) + '%';
+  th.el.style.transform = 'translate(-50%,-50%) scale(' + (0.6 + 0.7 * k) + ') rotate(' + (k * 400) + 'deg)';
+  if (k >= 1) { th.el.remove(); G.throw = null; chappalHit(); }
+}
+function chappalHit() {
+  if (G.mode !== 'night') return;
+  G.chappal++; G.p -= 25; bondAdd(-10);
+  callout('चप्पल!'); punch(); flash('red'); speed(350); A.boom(); vib(180); emote('💫');
+  if (G.chappal >= 3) setTimeout(() => end('chappal'), 500); else toast('Chappal ' + G.chappal + '/3. Mummy: "Raat ke 2 baje LAPTOP?!"');
 }
 
 /* ---- Doomscrolling ---- */
-const REELS = [
-  ['🐈', 'Billi ne keyboard pe chal ke production deploy kar diya', '#ff5f6d,#ffc371'],
-  ['🕺', 'POV: deadline kal hai aur tum ye dekh rahe ho', '#7f00ff,#e100ff'],
-  ['🍜', '2 minute Maggi, 20 minute reel', '#f7971e,#ffd200'],
-  ['🏏', 'Gully cricket ka sabse bada six', '#11998e,#38ef7d'],
-  ['🧘', '"5 AM routine jo life badal dega"', '#2193b0,#6dd5ed'],
-  ['🛺', 'Auto wale bhaiya ka sound system', '#ee0979,#ff6a00'],
-  ['👨‍💻', '"Main kal se pakka serious"', '#4568dc,#b06ab3']
+const REELS = [ // [emoji, chant, caption, gradient]
+  ['🏘️🤫', 'HUS HUS HUS HUS', 'Is mohalle mein sab... hus hus hus hus hus', '#7f00ff,#e100ff'],
+  ['🤖😱', 'AIYO! OH SH—', 'AI: "Maine poora database saaf kar diya. Clean code!"', '#ff5f6d,#ffc371'],
+  ['🤖🙏', 'BILKUL SAHI!', 'AI ne 14vi baar wahi bug wapas daal diya', '#11998e,#38ef7d'],
+  ['⏳🪙', 'TOKEN KHATAM', '"5 ghante baad aana." Tumhara AI, deadline se 10 min pehle', '#ee0979,#ff6a00'],
+  ['🐊☕', 'CHAI-CODILE', 'Chai-codile chai-codile dip dip dip dip', '#f7971e,#ffd200'],
+  ['🩴🚀', 'UDTI CHAPPAL', 'Mummy ki chappal: heat-seeking, 100% accuracy', '#4568dc,#b06ab3'],
+  ['🍜⏱️', 'DO MINUTE!', '2 minute Maggi, 20 minute reel', '#2193b0,#6dd5ed'],
+  ['👨‍💻💤', 'KAL PAKKA', '"Main kal se pakka serious." Roz. Har roz.', '#c31432,#240b36']
 ];
 function reelsStart() {
   if (G.reels) return;
   G.reels = { t: 0, i: Math.floor(Math.random() * REELS.length) };
   $('#reelTop').classList.remove('late'); $('#reels').classList.remove('hide'); setCoding(false);
-  drawReel(); A.ring(); cutin('बस एक रील...', 'red');
+  drawReel(); cutin('बस एक रील...', 'red');
 }
 function drawReel() {
   const r = REELS[G.reels.i % REELS.length], el = $('#reel');
-  el.style.background = 'linear-gradient(160deg,' + r[2] + ')'; el.innerHTML = '';
+  el.style.background = 'linear-gradient(160deg,' + r[3] + ')'; el.innerHTML = '';
   const e = document.createElement('div'); e.className = 'emo'; e.textContent = r[0];
-  const c = document.createElement('div'); c.style.position = 'relative'; c.textContent = r[1];
-  el.append(e, c); cls(el, 'swipe', 240);
-  $('#reelDop').textContent = 'DOPAMINE +' + G.dop;
+  const ch = document.createElement('div'); ch.className = 'chant'; ch.textContent = r[1];
+  const c = document.createElement('div'); c.style.position = 'relative'; c.textContent = r[2];
+  el.append(e, ch, c); cls(el, 'swipe', 240); A.brainrot();
+  $('#reelDop').textContent = '🧠 DOPAMINE +' + G.dop;
 }
-function reelNext() { if (!G.reels) return; G.reels.i++; G.dop++; A.tap(); drawReel(); }
+function reelNext() { if (!G.reels) return; G.reels.i++; G.dop++; cls($('#dopa'), 'bump', 260); drawReel(); }
 function reelsEnd() { if (!G.reels) return; const late = G.reels.t > T.reelsGrace; G.reels = null; $('#reels').classList.add('hide'); A.good(); toast(late ? 'Aakhirkar band kiya.' : 'Reels band. Willpower +1'); }
 (function () {
   const el = $('#reel'); let y0 = null;
@@ -420,26 +432,50 @@ function hungerTap() {
 }
 function pickApp(name) {
   G.food.app = name; G.food.stage = 'cash'; $('#food').classList.add('hide'); A.tap();
-  scene.classList.add('bed'); toast(name + ': Wallet ₹0. Bed ke neeche ₹200 dhoondo!');
-  const pos = [[85, 88], [90, 84.5], [94.5, 88.5], [97, 83.5], [89.5, 91]], loot = [50, 50, 100, 0, 0].sort(() => Math.random() - 0.5);
-  pos.forEach((p, i) => {
-    const s = document.createElement('button'); s.className = 'spot'; s.style.left = (p[0] - 2.1) + '%'; s.style.top = (p[1] - 1.3) + '%';
-    s.addEventListener('pointerdown', e => {
-      e.stopPropagation(); if (s.classList.contains('done') || !G.food) return;
-      s.classList.add('done'); A.tap();
-      if (loot[i]) { G.food.cash += loot[i]; s.textContent = '₹'; A.good(); toast('₹' + loot[i] + ' mila! Total ₹' + G.food.cash); if (G.food.cash >= 200) placeOrder(); }
-      else { s.textContent = '🧦'; toast('Purana moza. Yuck.'); }
-    });
-    scene.append(s);
-  });
+  const ov = $('#bedOv'); ov.style.setProperty('--mx', '28%'); ov.style.setProperty('--my', '84%'); ov.classList.remove('hide');
+  toast(name + ': Wallet khaali! Bed ke neeche batua dhoondo.');
+}
+function bedTap(what) {
+  if (!G.food || G.food.stage !== 'cash') return;
+  if (what === 'wallet') { A.good(); flash('gold'); toast('BATUA MILA! ₹200'); G.food.stage = 'paid'; setTimeout(placeOrder, 650); }
+  else if (what === 'socks') { A.tap(); toast('Purana moza. 2019 ka. Yuck.'); }
+  else if (what === 'rat') { A.bad(); shake(); vib(120); G.p -= 3; toast('CHUHA! AAAH!'); }
+  else { A.tap(); toast('Drawer mein sirf purane charger.'); }
 }
 function placeOrder() {
-  setTimeout(() => {
-    if (!G.food) return;
-    scene.classList.remove('bed'); document.querySelectorAll('.spot').forEach(e => e.remove());
-    G.food.stage = 'wait'; G.delivery = T.delivery; cutin('ORDER PLACED', 'gold'); toast(G.food.app + ': 15 sec mein delivery');
-  }, 450);
+  if (!G.food || G.mode !== 'night') return;
+  $('#bedOv').classList.add('hide'); G.food.stage = 'wait'; G.delivery = T.delivery;
+  cutin('ORDER PLACED', 'gold'); toast(G.food.app + ': 15 sec mein delivery');
 }
+(function () {
+  const ov = $('#bedOv');
+  const move = e => { const r = ov.getBoundingClientRect(); ov.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100) + '%'); ov.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100) + '%'); };
+  ov.addEventListener('pointermove', move); ov.addEventListener('pointerdown', move);
+  ov.querySelectorAll('.bz').forEach(b => b.addEventListener('pointerdown', () => bedTap(b.dataset.b)));
+})();
+
+/* ---- Tutorial: a guided tour of the room, shown before the first night ---- */
+const TUT = [
+  { hs: ['laptop'], hi: ['#prod'], h: '💻 LAPTOP = KAAM', p: 'Laptop ko dabake rakho, code hota hai. Upar ka PRODUCTIVITY bar bharta hai. Bar 0 hua to game over.' },
+  { hi: ['#clock'], h: '⏰ 90 SECOND KI RAAT', p: 'Ghadi 11:30 PM se 8:00 AM tak chalegi. Subah tak tike rahe to jeet.' },
+  { hs: ['lamp', 'door'], h: '👣 MUMMY AAYEGI', p: 'Kadam sunai dein aur darwaza chamke: LAMP tap karo, so jao. Late hue? Chappal udti aayegi. Use TAP karke PARRY karo!' },
+  { hi: ['#bond'], h: '❤️ MUMMY BOND', p: 'Chappal khayi to girta hai. Subah 60+ raha to Home Cooked ending, warna Silent Success.' },
+  { hs: ['phone'], hi: ['#dopa'], h: '📱 REELS AUR CALLS', p: 'Reels swipe karo to DOPAMINE (score) badhta hai, par 6 sec baad productivity girti hai. ✕ se band karo. Bunty ka call: Accept ya Decline.' },
+  { hs: ['router', 'charger', 'chai'], h: '✨ JO CHAMKE, TAP KARO', p: 'Router ×5 tap, charger tap, bhookh lage to 🍽 button. Chai cup tumhara power-up hai.' }
+];
+const hsEl = id => $('#hs' + id[0].toUpperCase() + id.slice(1));
+function afterIntro() { let seen = false; try { seen = !!localStorage.getItem('kp_tut'); } catch (e) {} if (seen) startNight(); else tutorial(); }
+function tutorial() { G.mode = 'tut'; G.tut = 0; show('night'); $('#tut').classList.remove('hide'); tutDraw(); }
+function tutClear() { document.querySelectorAll('.tutHi').forEach(e => e.classList.remove('tutHi')); document.querySelectorAll('.hs.pulse').forEach(e => e.classList.remove('pulse')); }
+function tutDraw() {
+  tutClear(); const s = TUT[G.tut];
+  (s.hs || []).forEach(id => hsEl(id).classList.add('pulse')); (s.hi || []).forEach(q => $(q).classList.add('tutHi'));
+  $('#tutH').textContent = s.h; $('#tutP').textContent = s.p; $('#tutN').textContent = 'KAISE KHELEIN · ' + (G.tut + 1) + '/' + TUT.length;
+  $('#tutNext').textContent = G.tut === TUT.length - 1 ? 'CHALO SHURU ▸' : 'Samajh gaya ▸';
+}
+function tutDone() { tutClear(); $('#tut').classList.add('hide'); try { localStorage.setItem('kp_tut', '1'); } catch (e) {} startNight(); }
+$('#tutNext').onclick = () => { A.tap(); G.tut++; if (G.tut >= TUT.length) tutDone(); else tutDraw(); };
+$('#tutSkip').onclick = () => { A.tap(); tutDone(); };
 
 /* ---- Chai / coffee cup ---- */
 function chaiTap() {
@@ -484,7 +520,7 @@ function bit() {
   $('#bits').append(s); setTimeout(() => s.remove(), 900);
 }
 const ACTIONS = {
-  door: doorTap, router: routerTap, charger: chargerTap, chai: chaiTap,
+  door: doorTap, lamp: lampTap, router: routerTap, charger: chargerTap, chai: chaiTap,
   phone: () => { if (G.foodSkipped && !G.food && G.hunger < 60) hungerTap(); else toast(G.call ? 'Neeche dekho: call aa raha hai!' : 'Focus! Phone mat uthao.'); },
   bed: () => toast(G.food && G.food.stage === 'cash' ? 'Chamakti jagah tap karo!' : 'Bed bula raha hai... nahi. Kal pakka.')
 };
@@ -513,14 +549,16 @@ $('#appC').onclick = () => pickApp('Chiwgy');
 let iconKey = '';
 function liveScore() { return Math.max(0, Math.floor(G.t) * 10 + G.dop + G.parries * 150 + (G.bossDead ? 300 : 0) + G.kal * 50 - G.chappal * 100); }
 function render() {
-  if (G.mode !== 'night') return;
+  if (G.mode !== 'night' && G.mode !== 'tut') return;
   const c = fmtClock(G.t); $('#clock').innerHTML = c.hm + '<small>' + c.ap + '</small>';
   const p = clamp(G.p, 0, 100), low = p < 25;
   $('#prodFill').style.width = p + '%';
   const pr = $('#prod'); pr.classList.toggle('low', low); pr.classList.toggle('stall', !!G.wifi); pr.classList.toggle('boost', G.boost > 0 && !G.wifi);
   $('#prodL').textContent = G.wifi ? 'UPLOAD FROZEN · ROUTER TAP KARO' : 'ILLUSION OF PRODUCTIVITY';
   const lg = $('#lapGlow'); lg.style.setProperty('--p', (0.15 + p / 100 * 0.85).toFixed(2)); lg.style.setProperty('--glow', low ? 'rgba(255,70,50,.7)' : 'rgba(120,200,255,.6)'); lg.classList.toggle('low', low);
-  $('#bondV').textContent = Math.round(G.bond); $('#scoreV').textContent = liveScore();
+  $('#bondV').textContent = Math.round(G.bond); $('#scoreV').textContent = liveScore(); $('#dopV').textContent = G.dop + G.kal * 50;
+  const bf = $('#bondFill'); bf.style.width = clamp(G.bond, 0, 100) + '%'; bf.classList.toggle('good', G.bond >= 60);
+  if (G.reels) $('#reelT').textContent = G.reels.t < T.reelsGrace ? 'FREE ' + Math.ceil(T.reelsGrace - G.reels.t) + 's' : 'PRODUCTIVITY GIR RAHI HAI!';
   stage.classList.toggle('danger', low); stage.classList.toggle('blackout', G.blackout > 0);
   stage.classList.toggle('neon', !!G.reels || !!(G.call && G.call.kind === 'kal'));
   stage.classList.toggle('fooddue', !G.call && G.foodSkipped && !G.food && G.hunger < T.hungerLow + 10);
@@ -610,6 +648,17 @@ $('#btnStart').onclick = begin;
 $('#btnReplay').onclick = begin;
 $('#btnBoardPlay').onclick = begin;
 $('#btnBoard').onclick = () => { A.init(); openBoard(); };
+$('#btnHow').onclick = () => { try { localStorage.removeItem('kp_tut'); } catch (e) {} begin(); };
+/* opening cinematic: drop assets/intro.mp4 in and it plays after the first tap, then the title shows */
+const introV = $('#introV'); let introOk = false;
+introV.addEventListener('loadeddata', () => { introOk = true; }); introV.addEventListener('error', () => { introOk = false; }); introV.src = 'assets/intro.mp4';
+function endIntroV() { introV.pause(); $('#cineV').classList.add('hide'); show('title'); }
+introV.onended = endIntroV; $('#introSkip').onclick = endIntroV;
+$('#splash').onclick = () => {
+  A.init(); primeClips();
+  if (!introOk) return show('title');
+  show('none'); $('#cineV').classList.remove('hide'); introV.currentTime = 0; const p = introV.play(); if (p) p.catch(endIntroV);
+};
 $('#btnBoardBack').onclick = () => { if (G.mode === 'over') show('result'); else show('title'); };
 $('#btnSubmit').onclick = submitScore;
 $('#nameIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.target.blur(); submitScore(); } });
@@ -633,7 +682,7 @@ if (DEBUG || SHEET) {
   const add = (label, fn) => { if (fn) acts[label] = fn; if (!fn) { const b = document.createElement('b'); b.textContent = label; d.append(b); return; } const b = document.createElement('button'); b.textContent = label; b.onclick = fn; d.append(b); };
   add('SCREENS');
   add('Title', () => { clearNight(); G = newG(); show('title'); });
-  add('Mom intro', begin); add('Night', () => quickNight()); add('Board', () => openBoard());
+  add('Mom intro', begin); add('Tutorial', () => { clearNight(); G = newG(); tutorial(); }); add('Bed', () => { quickNight(true); G.food = { stage: 'apps' }; pickApp('Bomato'); }); add('Night', () => quickNight()); add('Board', () => openBoard());
   add('INTERRUPTIONS');
   add('Mom', () => { needNight(); momStart(); }); add('Reels', () => { needNight(); reelsStart(); });
   add('Call', () => { needNight(); kalCall(); }); add('Wi-Fi', () => { needNight(); wifiStart(); });
@@ -641,7 +690,7 @@ if (DEBUG || SHEET) {
   add('Hungry+apps', () => { quickNight(true); }); add('Rider', () => { needNight(); G.food = { app: 'Bomato', stage: 'wait' }; riderCall(); });
   add('IMPACT / FX');
   add('Parry', () => { needNight(); impact('प्रहार!', 'parry'); }); add('Code impact', () => { needNight(); impact('धड़ाम!'); });
-  add('Caught', () => { needNight(); momCaught(); }); add('Cut-in', () => cutin('<span>चप्पल काउंट 1/3</span>', 'mom'));
+  add('Caught', () => { needNight(); momBurst(); }); add('Throw', () => { needNight(); throwChappal(); }); add('Cut-in', () => cutin('<span>चप्पल काउंट 1/3</span>', 'mom'));
   add('Neon', () => stage.classList.toggle('neon')); add('Ink', () => stage.classList.toggle('ink'));
   add('ENDINGS');
   add('Home', () => { needNight(); G.bond = 80; end('home'); }); add('Silent', () => { needNight(); G.bond = 30; end('silent'); });
@@ -653,4 +702,4 @@ if (DEBUG || SHEET) {
   if (go) { if (Q.has('nopanel')) d.style.display = 'none'; go.split(',').forEach((l, i) => setTimeout(() => acts[l] && acts[l](), 400 + i * 500)); }
 }
 
-buildHotspots(); loadClips(); show('title'); requestAnimationFrame(frame);
+buildHotspots(); loadClips(); show('splash'); requestAnimationFrame(frame);
