@@ -23,8 +23,10 @@ const T = {
   momPeak: 1.5, momLate: 0.5, momStay: 1.0, throwTime: 1.15,
   reelsGrace: 6, reelsDrain: 5, callDrain: 3, callTimeout: 8,
   wifiStall: 5, wifiTaps: 5, battWindow: 4.5, blackout: 3,
-  bossHits: 10, bossTime: 13, hungerLow: 30, hungerDrain: 2, delivery: 15
+  bossHits: 10, bossTime: 13, hungerLow: 30, hungerDrain: 2, delivery: 15,
+  bossEvery: 60 // endless mode: the usage-limit boss comes back this many seconds after each fight
 };
+let ENDLESS = false; // set by the title buttons; copied into G.endless at the start of every run
 
 const $ = s => document.querySelector(s);
 const stage = $('#stage'), scene = $('#scene');
@@ -163,7 +165,7 @@ function playClip(name, o) {
 function newG() {
   return {
     mode: 'title', t: 0, ts: 1, p: T.start, hunger: 100, hungerRate: 0.5, bond: 60, cur: null, sips: 0, foodSkipped: false,
-    quiet: T.quiet, chappal: 0, parries: 0, dop: 0, kal: 0, bossDead: false, bossDone: false,
+    quiet: T.quiet, chappal: 0, parries: 0, dop: 0, kal: 0, bossDead: false, bossDone: false, bossKills: 0, bossAt: T.bossAt, endless: ENDLESS,
     coding: false, hidden: false, frozen: false, busy: 0, blackout: 0, boost: 0, crashed: false,
     mom: null, reels: null, call: null, wifi: null, batt: null, boss: null, food: null, delivery: 0, eatAt: 0,
     throw: null, tut: 0, next: 0, seq: 0, last: '', ended: false, held: false, keyT: 0, submitted: false, score: 0
@@ -227,9 +229,10 @@ $('#skip').onclick = () => { A.tap(); G.cur = null; G.sips = 0; G.bond = 50; G.h
 function startNight() {
   G.mode = 'night'; G.t = 0; G.next = G.quiet; G.p = clamp(G.p, 0, 100);
   show('night'); $('#hint').classList.remove('hide'); iconKey = '';
-  cutin('11:30 PM', 'gold'); A.good();
+  cutin(G.endless ? 'ENDLESS RAAT ♾' : '11:30 PM', 'gold'); A.good();
 }
 function fmtClock(t) {
+  if (G.endless) { const s = Math.floor(Math.max(0, t)); return { hm: Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'), ap: '∞' }; } // endless: the clock counts survival time, 8 AM never comes
   const mins = 23 * 60 + 30 + (clamp(t, 0, T.night) / T.night) * 510;
   const h24 = Math.floor(mins / 60) % 24, m = Math.floor(mins % 60);
   return { hm: (h24 % 12 || 12) + ':' + String(m).padStart(2, '0'), ap: h24 >= 12 ? 'PM' : 'AM' };
@@ -248,7 +251,7 @@ function tick(dt) {
   if (can) {
     if (!G.wifi) G.p += T.gain * (G.boost > 0 ? 1.8 : 1) * dt;
     G.keyT -= dt; if (G.keyT <= 0) { G.keyT = 0.11; A.key(); bit(); }
-  } else if (!G.frozen) G.p -= T.drain * (1 + G.t / T.night * 0.6) * dt;
+  } else if (!G.frozen) G.p -= T.drain * (1 + Math.min(G.t, 240) / T.night * 0.6) * dt; // drain keeps climbing in endless, capped at 4 min
   if (G.cur === 'chai') G.p += 1.2 * dt;
   if (G.boost > 0) G.boost -= dt;
   if (G.busy > 0) G.busy -= dt;
@@ -280,20 +283,22 @@ function tick(dt) {
   if (G.boss && live) bossTick(dt);
   if (G.game && live) gameTick(dt);
 
-  if (!G.bossDone && !G.boss && G.t >= T.bossAt) bossStart();
-  if (G.t >= G.next && G.t < T.bossAt - 2) G.next = G.t + (spawn() ? gap() : 0.8); // blocked by an overlap: retry shortly
+  if (!G.bossDone && !G.boss && G.t >= G.bossAt) bossStart();
+  if (G.t >= G.next && G.t < G.bossAt - 2) G.next = G.t + (spawn() ? gap() : 0.8); // blocked by an overlap: retry shortly
 
   G.p = Math.min(100, G.p); if (DEBUG && Q.has('god')) G.p = Math.max(G.p, 30); // debug only: ?god=1
   if (G.p <= 0) { G.p = 0; return end('kal'); }
-  if (G.t >= T.night && !G.frozen && !G.mom && !G.throw) end(G.bond >= 60 ? 'home' : 'silent'); // the clock cannot rescue you mid Mom sequence
+  if (!G.endless && G.t >= T.night && !G.frozen && !G.mom && !G.throw) end(G.bond >= 60 ? 'home' : 'silent'); // the clock cannot rescue you mid Mom sequence
 }
 
 /* Scheduler. Difficulty ramps two ways: the gap between problems shrinks, and more may run at once.
    Overlap rules keep every problem answerable: nothing spawns under something that covers its control. */
 const ORDER = ['wifi', 'mom', 'reels', 'battery', 'call'];
 const ramp = () => clamp(G.t / T.bossAt, 0, 1);
-const gap = () => T.gapStart + (T.gapEnd - T.gapStart) * ramp() + rnd(-0.4, 0.4);
-const cap = () => (G.t < 25 ? 1 : G.t < 55 ? 2 : 3);
+// Endless only: after the classic ramp tops out (75s) it keeps tightening for another 2 minutes, then holds.
+const late = () => (G.endless ? clamp((G.t - T.bossAt) / 120, 0, 1) : 0);
+const gap = () => T.gapStart + (T.gapEnd - T.gapStart) * ramp() - 1.2 * late() + rnd(-0.4, 0.4);
+const cap = () => (G.t < 25 ? 1 : G.t < 55 ? 2 : G.endless && G.t >= 150 ? 4 : 3);
 const foodModal = () => !!(G.food && ['apps', 'cash', 'paid'].includes(G.food.stage));
 function active() { return (G.mom || G.throw ? 1 : 0) + (G.reels ? 1 : 0) + (G.call ? 1 : 0) + (G.wifi ? 1 : 0) + (G.batt ? 1 : 0) + (G.boss ? 1 : 0) + (foodModal() ? 1 : 0) + (G.game ? 1 : 0); }
 function canSpawn(k) {
@@ -358,7 +363,7 @@ function throwChappal() {
   toast('CHAPPAL AA RAHI HAI! TAP = PARRY!');
 }
 function throwTick(dt) {
-  const th = G.throw; th.t += dt; const k = Math.min(1, th.t / (T.throwTime + 0.2 - 0.5 * ramp())); // faster throws late in the night
+  const th = G.throw; th.t += dt; const k = Math.min(1, th.t / (T.throwTime + 0.2 - 0.5 * ramp() - 0.15 * late())); // faster throws late in the night
   th.el.style.left = (55 - 9 * k) + '%'; th.el.style.top = (17 + 27 * k) + '%';
   th.el.style.transform = 'translate(-50%,-50%) scale(' + (0.6 + 0.7 * k) + ') rotate(' + (k * 400) + 'deg)';
   if (k >= 1) { th.el.remove(); G.throw = null; chappalHit(); }
@@ -444,7 +449,7 @@ function gameEnd() { G.game = null; $('#kal').classList.add('hide'); stage.class
 $('#kalAlt').addEventListener('pointerdown', e => {
   e.stopPropagation(); if (!G.game || !G.game.alt || G.mode !== 'night') return;
   gameEnd(); G.parries++; bondAdd(2); A.good(); flash('gold'); punch(); cutin('ALT+TAB!', 'gold');
-  G.t = Math.min(G.t + KAL.skip, T.night - 2); // "ek game" ate the clock: you are closer to 8 AM
+  G.t = G.endless ? G.t + KAL.skip : Math.min(G.t + KAL.skip, T.night - 2); // "ek game" ate the clock: you are closer to 8 AM
   toast('Game mein 40 minute ud gaye! Mummy: "Padh raha hai mera beta."');
 });
 function riderCall() {
@@ -535,9 +540,9 @@ function chaiTap() {
 
 /* ---- Usage-limit boss (final 15 sec) ---- */
 function bossStart() {
-  G.boss = { t: 0, hits: 0, sp: 0 };
+  G.boss = { t: 0, hits: 0, sp: 0, need: Math.min(16, T.bossHits + 2 * G.bossKills) }; // endless: each rematch needs 2 more bugs
   const bar = document.createElement('div'); bar.id = 'bossBar';
-  bar.innerHTML = '<b>TOKEN-KSHAYA</b>5 hour cooldown · bugs maaro!<div id="bossHp">' + '<i></i>'.repeat(T.bossHits) + '</div>';
+  bar.innerHTML = '<b>TOKEN-KSHAYA</b>5 hour cooldown · bugs maaro!<div id="bossHp">' + '<i></i>'.repeat(G.boss.need) + '</div>';
   $('#bugs').append(bar); cutin('टोकन-क्षय!', 'red'); A.bad(); shake();
 }
 function bossTick(dt) {
@@ -553,12 +558,15 @@ function bug() {
     e.style.top = e.getBoundingClientRect().top - stage.getBoundingClientRect().top + 'px'; e.classList.add('dead');
     spark(ev); A.tap(); vib(15); G.boss.hits++;
     const pips = document.querySelectorAll('#bossHp i'); if (pips[G.boss.hits - 1]) pips[G.boss.hits - 1].className = 'x';
-    if (G.boss.hits >= T.bossHits) { G.bossDead = true; bossEnd(); impact('धड़ाम!'); }
+    if (G.boss.hits >= G.boss.need) { G.bossDead = true; G.bossKills++; if (G.endless && G.cur) G.sips = 3; bossEnd(); impact('धड़ाम!'); } // endless: a win refills the cup
   });
   e.addEventListener('animationend', () => e.remove());
   $('#bugs').append(e);
 }
-function bossEnd() { G.boss = null; G.bossDone = true; $('#bugs').innerHTML = ''; }
+function bossEnd() {
+  G.boss = null; G.bossDone = true; $('#bugs').innerHTML = '';
+  if (G.endless) { G.bossDone = false; G.bossAt = G.t + T.bossEvery; } // win or lose the fight, the usage limit returns
+}
 
 /* ---------------- hotspots + input ---------------- */
 function bit() {
@@ -595,7 +603,7 @@ $('#appC').onclick = () => pickApp('Chiwgy');
 
 /* ---------------- render ---------------- */
 let iconKey = '';
-function liveScore() { return Math.max(0, Math.floor(G.t) * 10 + G.dop + G.parries * 150 + (G.bossDead ? 300 : 0) + G.kal * 50 - G.chappal * 100); }
+function liveScore() { return Math.max(0, Math.floor(G.t) * 10 + G.dop + G.parries * 150 + G.bossKills * 300 + G.kal * 50 - G.chappal * 100); }
 function render() {
   if (G.mode !== 'night' && G.mode !== 'tut') return;
   const c = fmtClock(G.t); $('#clock').innerHTML = c.hm + '<small>' + c.ap + '</small>';
@@ -654,42 +662,52 @@ function showResult(kind) {
   const e = ENDINGS[kind], c = fmtClock(G.t);
   const rows = [
     ['Survived ' + Math.floor(G.t) + 's', Math.floor(G.t) * 10], ['Productivity', Math.round(clamp(G.p, 0, 100)) * 5], ['Bond', Math.round(G.bond) * 2],
-    ['Perfect parry ×' + G.parries, G.parries * 150], ['Boss', G.bossDead ? 300 : 0], ['Dopamine', G.dop],
+    ['Perfect parry ×' + G.parries, G.parries * 150], ['Boss' + (G.endless ? ' ×' + G.bossKills : ''), G.bossKills * 300], ['Dopamine', G.dop],
     ['Kalorant ×' + G.kal, G.kal * 50], ['Chappal ×' + G.chappal, -G.chappal * 100], ['Ending bonus', e.bonus]
   ];
-  G.score = Math.max(0, rows.reduce((s, r) => s + r[1], 0)); G.timeStr = c.hm + ' ' + c.ap;
-  $('#rBg').src = e.img; $('#rKick').textContent = e.kick; $('#rTitle').textContent = e.name; $('#rLine').textContent = e.line + ' (' + G.timeStr + ')';
+  G.score = Math.max(0, rows.reduce((s, r) => s + r[1], 0)); G.timeStr = G.endless ? c.hm : c.hm + ' ' + c.ap; BOARD = G.endless ? 'endless' : 'classic';
+  $('#rBg').src = e.img; $('#rKick').textContent = G.endless ? 'ENDLESS RAAT · ' + e.kick : e.kick; $('#rTitle').textContent = e.name;
+  $('#rLine').textContent = e.line + (G.endless ? ' (Survived ' + G.timeStr + ')' : ' (' + G.timeStr + ')');
   const st = $('#rStats'); st.innerHTML = '';
   rows.forEach(r => { const d = document.createElement('div'); const b = document.createElement('b'); b.textContent = (r[1] > 0 ? '+' : '') + r[1]; d.append(r[0], b); st.append(d); });
   $('#nameIn').value = localStorage.getItem('kp_name') || ''; $('#btnSubmit').disabled = false; $('#btnSubmit').textContent = '🏆 Board pe daalo';
   show('result');
   let n = 0; const target = G.score, el = $('#rScore'); const step = () => { n = Math.min(target, n + Math.max(7, target / 40)); el.textContent = Math.floor(n); if (n < target) requestAnimationFrame(step); }; step();
 }
-function shareText() { return 'I survived till ' + G.timeStr + '. Ending: ' + ENDINGS[G.endKind].name + '. Score: ' + G.score; }
+function shareText() {
+  return (G.endless ? 'I survived ' + G.timeStr + ' in Endless Raat' : 'I survived till ' + G.timeStr) + '. Ending: ' + ENDINGS[G.endKind].name + '. Score: ' + G.score;
+}
 
-function localScores() { try { return JSON.parse(localStorage.getItem('kp_scores') || '[]'); } catch (e) { return []; } }
-async function loadBoard() {
+// Two boards: the classic 90 second night and Endless Raat. Scores are not comparable, so each has its own list.
+let BOARD = 'classic', boardTok = 0;
+const LS_KEY = { classic: 'kp_scores', endless: 'kp_scores_endless' }, REMOTE = { classic: 'scores', endless: 'endless' };
+function localScores(m = BOARD) { try { return JSON.parse(localStorage.getItem(LS_KEY[m]) || '[]'); } catch (e) { return []; } }
+async function loadBoard(m = BOARD) {
   if (LEADERBOARD_URL) {
     try {
-      const r = await fetch(LEADERBOARD_URL + '/scores.json?orderBy=%22s%22&limitToLast=20');
+      const r = await fetch(LEADERBOARD_URL + '/' + REMOTE[m] + '.json?orderBy=%22s%22&limitToLast=20');
       if (r.ok) { const j = await r.json(); return { src: 'Global', list: Object.values(j || {}) }; }
     } catch (e) {}
   }
-  return { src: LEADERBOARD_URL ? 'Offline: is device ke scores' : 'Is device ke scores', list: localScores() };
+  return { src: LEADERBOARD_URL ? 'Offline: is device ke scores' : 'Is device ke scores', list: localScores(m) };
 }
 async function submitScore() {
   const name = ($('#nameIn').value || '').trim().slice(0, 12) || 'Anaam';
   if (G.submitted) return openBoard(G.entry);
   G.submitted = true; localStorage.setItem('kp_name', name);
+  const m = G.endless ? 'endless' : 'classic'; BOARD = m;
   const entry = { n: name, s: G.score, e: ENDINGS[G.endKind].name, d: Date.now() }; G.entry = entry;
-  const all = localScores(); all.push(entry); all.sort((a, b) => b.s - a.s); localStorage.setItem('kp_scores', JSON.stringify(all.slice(0, 20)));
+  const all = localScores(m); all.push(entry); all.sort((a, b) => b.s - a.s); localStorage.setItem(LS_KEY[m], JSON.stringify(all.slice(0, 20)));
   $('#btnSubmit').textContent = '...';
-  if (LEADERBOARD_URL) { try { await fetch(LEADERBOARD_URL + '/scores.json', { method: 'POST', body: JSON.stringify(entry) }); } catch (e) {} }
+  if (LEADERBOARD_URL) { try { await fetch(LEADERBOARD_URL + '/' + REMOTE[m] + '.json', { method: 'POST', body: JSON.stringify(entry) }); } catch (e) {} }
   openBoard(entry);
 }
 async function openBoard(me) {
+  const m = BOARD, tok = ++boardTok;
+  $('#tabClassic').classList.toggle('on', m === 'classic'); $('#tabEndless').classList.toggle('on', m === 'endless');
   show('board'); const ol = $('#boardList'); ol.innerHTML = ''; $('#boardSrc').textContent = 'Loading...';
-  const b = await loadBoard(); $('#boardSrc').textContent = b.src;
+  const b = await loadBoard(m); if (tok !== boardTok) return; // a newer tab tap took over while this one was loading
+  $('#boardSrc').textContent = b.src;
   const list = b.list.filter(x => x && typeof x.s === 'number').sort((a, c) => c.s - a.s).slice(0, 20);
   if (!list.length) { const li = document.createElement('li'); li.textContent = 'Abhi koi nahi. Pehle tum!'; ol.append(li); }
   list.forEach((x, i) => {
@@ -700,14 +718,17 @@ async function openBoard(me) {
   });
   const mine = ol.querySelector('.me'); if (mine) mine.scrollIntoView({ block: 'center' });
 }
+$('#tabClassic').onclick = () => { A.tap(); BOARD = 'classic'; openBoard(G.entry); };
+$('#tabEndless').onclick = () => { A.tap(); BOARD = 'endless'; openBoard(G.entry); };
 
 /* ---------------- buttons ---------------- */
 function begin() { A.init(); primeClips(); A.tap(); startIntro(); }
-$('#btnStart').onclick = begin;
-$('#btnReplay').onclick = begin;
-$('#btnBoardPlay').onclick = begin;
+$('#btnStart').onclick = () => { ENDLESS = false; begin(); };
+$('#btnEndless').onclick = () => { ENDLESS = true; begin(); };
+$('#btnReplay').onclick = begin;        // replay keeps whichever mode you just played
+$('#btnBoardPlay').onclick = () => { ENDLESS = BOARD === 'endless'; begin(); }; // KHELO plays the mode whose board you are looking at
 $('#btnBoard').onclick = () => { A.init(); openBoard(); };
-$('#btnHow').onclick = () => { try { localStorage.removeItem('kp_tut'); } catch (e) {} begin(); };
+$('#btnHow').onclick = () => { try { localStorage.removeItem('kp_tut'); } catch (e) {} ENDLESS = false; begin(); };
 /* opening cinematic: drop assets/intro.mp4 in and it plays after the first tap, then the title shows */
 const introV = $('#introV'); let introOk = false;
 introV.addEventListener('loadeddata', () => { introOk = true; }); introV.addEventListener('error', () => { introOk = false; }); introV.src = 'assets/intro.mp4';
@@ -741,7 +762,7 @@ if (DEBUG || SHEET) {
   const add = (label, fn) => { if (fn) acts[label] = fn; if (!fn) { const b = document.createElement('b'); b.textContent = label; d.append(b); return; } const b = document.createElement('button'); b.textContent = label; b.onclick = fn; d.append(b); };
   add('SCREENS');
   add('Title', () => { clearNight(); G = newG(); show('title'); });
-  add('Mom intro', begin); add('Tutorial', () => { clearNight(); G = newG(); tutorial(); }); add('Bed', () => { quickNight(true); G.food = { stage: 'apps' }; pickApp('Bomato'); }); add('Night', () => quickNight()); add('Board', () => openBoard());
+  add('Mom intro', begin); add('Tutorial', () => { clearNight(); G = newG(); tutorial(); }); add('Bed', () => { quickNight(true); G.food = { stage: 'apps' }; pickApp('Bomato'); }); add('Night', () => { ENDLESS = false; quickNight(); }); add('Endless', () => { ENDLESS = true; quickNight(); }); add('Board', () => openBoard());
   add('INTERRUPTIONS');
   add('Mom', () => { needNight(); momStart(); }); add('Reels', () => { needNight(); reelsStart(); });
   add('Call', () => { needNight(); kalCall(); }); add('Kalorant', () => { needNight(); gameStart(); G.game.t = 2.9; }); add('Wi-Fi', () => { needNight(); wifiStart(); });
