@@ -261,6 +261,7 @@ function tick(dt) {
   }
   if (G.mom) momTick(dt);
   if (G.throw) throwTick(dt);
+  if (G.mode !== 'night') return; // the chappal landed this frame: nothing else may end the night differently
   const live = !G.frozen;
   if (G.reels && live) { G.reels.t += dt; if (G.reels.t > T.reelsGrace) { G.p -= T.reelsDrain * dt; $('#reelTop').classList.add('late'); } }
   if (G.call && live) {
@@ -743,6 +744,7 @@ if (DEBUG || SHEET) {
   add('Chappal', () => { needNight(); G.chappal = 1; end('chappal'); }); add('Kal Pakka', () => { needNight(); G.p = 0; end('kal'); });
   add('TIME');
   add('Sim', () => { quickNight(); G.next = T.quiet; for (const k in clips) clips[k].ok = false; for (let i = 0; i < 1800 && G.mode === 'night'; i++) tick(0.05); console.warn('sim end t=' + G.t.toFixed(1) + ' chappal=' + G.chappal + ' p=' + G.p.toFixed(0)); });
+  add('HitTest', () => { quickNight(); for (const k in clips) clips[k].ok = false; G.p = 30; G.t = 89.5; throwChappal(); for (let i = 0; i < 60 && G.mode === 'night'; i++) tick(0.05); console.warn('hittest mode=' + G.mode + ' ended=' + G.ended); setTimeout(() => console.warn('hittest final mode=' + G.mode + ' kind=' + G.endKind + ' result=' + !$('#result').classList.contains('hide')), 2500); });
   add('+15s', () => { G.t += 15; }); add('Auto spawn', () => { G.next = G.t + 1; });
   document.body.append(d);
   const go = Q.get('go'); // e.g. ?sheet=1&go=Night,Mom runs those buttons on load
