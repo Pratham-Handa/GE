@@ -1,0 +1,14 @@
+{
+  "rules": {
+    "scores": {
+      ".read": true,
+      ".write": false,
+      ".indexOn": ["s"],
+      "$id": {
+        ".write": "!data.exists() && newData.exists()",
+        ".validate": "newData.hasChildren(['n', 's', 'e', 'd']) && newData.child('n').isString() && newData.child('n').val().length >= 1 && newData.child('n').val().length <= 12 && newData.child('s').isNumber() && newData.child('s').val() >= 0 && newData.child('s').val() <= 20000 && newData.child('e').isString() && newData.child('e').val().length <= 16 && newData.child('d').isNumber()",
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

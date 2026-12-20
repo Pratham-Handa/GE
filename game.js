@@ -1,8 +1,9 @@
 'use strict';
 /* Kal Pakka. Gameplay numbers follow files/SPEC.md. */
 
-// Paste a Firebase Realtime Database URL (no trailing slash) to make the leaderboard global.
-const LEADERBOARD_URL = '';
+// Firebase Realtime Database URL (no trailing slash) for the global leaderboard.
+// This URL is not a secret; access is enforced by database.rules.json (create-only, validated, read-only for everyone else).
+const LEADERBOARD_URL = 'https://ge-claude-a1312-default-rtdb.firebaseio.com';
 
 // Hotspots in % of the room art (all three room paintings share this layout).
 const HOTSPOTS = {
