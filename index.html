@@ -153,9 +153,9 @@ button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulati
   border-radius:5cqw 5cqw 5cqw 1cqw;box-shadow:1cqw 1.2cqw 0 var(--ink);transform:rotate(-1.5deg);animation:pop .22s cubic-bezier(.2,1.6,.4,1)}
 .bubble b{display:block;font:400 3.2cqw var(--disp);color:var(--sindoor);letter-spacing:.2cqw;margin-bottom:.5cqw}
 @keyframes pop{from{transform:scale(.6) rotate(-6deg);opacity:0}}
-#bubble{top:47%}
-#chips{left:6%;right:6%;bottom:calc(9% + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:2.2cqw}
-.chip{min-height:13cqw;padding:2cqw 4cqw;background:var(--ink);color:var(--paper);font:700 4.3cqw/1.15 var(--body);text-align:left;
+#bubble{top:50%}
+#chips{left:6%;right:6%;bottom:calc(7% + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:2.2cqw}
+.chip{min-height:12cqw;padding:1.6cqw 4cqw;background:var(--ink);color:var(--paper);font:700 4.3cqw/1.15 var(--body);text-align:left;
   border:.6cqw solid var(--paper);clip-path:polygon(3% 0,100% 0,97% 100%,0 100%);transition:transform .08s;animation:slide .25s backwards}
 .chip:nth-child(2){animation-delay:.06s}.chip:nth-child(3){animation-delay:.12s}
 .chip small{display:block;font:500 3cqw var(--body);color:var(--haldi)}
@@ -265,7 +265,17 @@ button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulati
 .big:active,.ghost:active{transform:scale(.96)}
 .ghost{margin-top:2.4cqw;width:100%;min-height:11cqw;font:800 4cqw var(--body);border:.5cqw solid var(--paper);background:rgba(11,10,18,.7);clip-path:polygon(3% 0,100% 0,97% 100%,0 100%)}
 #intro{z-index:2;background:none;padding:0}
-#intro .bg{animation:breathe 9s ease-in-out infinite alternate}
+#intro .bg{animation:breathe 9s ease-in-out infinite alternate;filter:brightness(.42) blur(.6cqw) saturate(1.1)}
+#momPanel{position:absolute;left:7%;right:7%;top:calc(6% + env(safe-area-inset-top,0px));height:45%;background:var(--paper);border:.9cqw solid var(--ink);outline:.5cqw solid var(--paper);
+  clip-path:polygon(0 0,100% 4%,97% 100%,3% 96%);box-shadow:0 0 14cqw rgba(255,179,71,.45);transform:rotate(-1.5deg);animation:momIn .45s cubic-bezier(.2,1.3,.4,1)}
+#momPanel img{width:100%;height:100%;object-fit:cover;object-position:50% 12%;display:block;animation:momBob 3.2s ease-in-out infinite alternate}
+#momPanel.sad{animation:shakeS .35s}#momPanel.sad img{filter:saturate(.55) brightness(.9)}
+#momMood{position:absolute;right:6%;top:8%;font-size:13cqw;opacity:0}
+#momMood.on{animation:emote 1.1s ease-out}
+@keyframes momIn{from{transform:translateX(60%) rotate(8deg);opacity:0}}
+@keyframes momBob{from{transform:scale(1.02)}to{transform:scale(1.06) translateY(-1%)}}
+.flyer{position:absolute;left:55%;top:16%;font-size:16cqw;z-index:5;pointer-events:none;animation:fly .26s cubic-bezier(.5,0,1,.6) forwards;filter:drop-shadow(0 0 3cqw var(--aura))}
+@keyframes fly{from{transform:translate(-50%,-50%) scale(.3) rotate(0)}to{transform:translate(-22cqw,46cqw) scale(1.5) rotate(540deg)}}
 #result .kicker{font:800 3.8cqw var(--body);color:var(--haldi);margin-top:38%}
 #result h1{margin:1cqw 0;font:400 13cqw/1 var(--disp);color:var(--paper);-webkit-text-stroke:.9cqw var(--ink);paint-order:stroke fill;text-shadow:1cqw 1cqw 0 var(--sindoor);transform:rotate(-3deg)}
 #result p{margin:1cqw 0 2cqw;font:700 4cqw/1.3 var(--body)}
@@ -323,7 +333,8 @@ button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulati
     <div id="icons"></div>
     <div id="lowVig"></div>
   </div>
-  <div id="intro" class="screen hide"><img class="bg" src="assets/room_mom_door.jpg" alt="" draggable="false"></div>
+  <div id="intro" class="screen hide"><img class="bg" src="assets/room_calm.jpg" alt="" draggable="false">
+    <div id="momPanel"><img src="assets/mom_intro.jpg" alt="Mummy" draggable="false"><span id="momMood"></span></div></div>
   <div id="dlg" class="hide"><div id="bubble" class="bubble"></div><div id="chips"></div><button id="skip" class="hide">Skip ▸</button></div>
   <div id="reels" class="ov hide"><div class="phone"><div id="reel"></div>
     <div id="reelTop"><span id="reelDop">DOPAMINE +0</span><button id="reelX" aria-label="Close reels">✕</button></div>

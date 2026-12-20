@@ -117,7 +117,7 @@ function impact(txt, clip, after) {
 }
 
 /* ---------------- clips: fully preloaded, never block ---------------- */
-const clips = { burst: { src: 'assets/clip_mom_burst.mp4' }, parry: { src: 'assets/clip_parry_impact.mp4' }, chappal: { src: 'assets/clip_chappal.mp4' } };
+const clips = { burst: { src: 'assets/clip_mom_burst.mp4' }, parry: { src: 'assets/clip_parry_impact.mp4' } };
 function loadClips() {
   for (const k in clips) {
     const c = clips[k], v = document.createElement('video');
@@ -193,23 +193,26 @@ function setChips(list) {
   });
 }
 function bondAdd(n) { G.bond = clamp(G.bond + n, 0, 100); if (n < 0) cls($('#bond'), 'hit', 320); }
+function momMood(ch, sad) { const m = $('#momMood'); m.textContent = ch; cls(m, 'on', 1100); $('#momPanel').classList.toggle('sad', !!sad); if (sad) A.bad(); else A.good(); }
 function startIntro() {
-  clearNight(); G = newG(); G.mode = 'intro'; show('intro'); $('#skip').classList.remove('hide');
+  clearNight(); G = newG(); G.mode = 'intro'; show('intro'); $('#skip').classList.remove('hide'); $('#momPanel').classList.remove('sad'); 
   say('MUMMY', 'Beta, aaj late ho gaye! Chai peoge ya coffee?');
   setChips([
-    ['☕ Chai', 'Chai Points · steady focus', () => { G.cur = 'chai'; G.sips = 3; beat2(); }],
-    ['⚡ Coffee', 'Coffee Points · abhi spike, baad mein crash', () => { G.cur = 'coffee'; G.sips = 3; G.p += 25; beat2(); }],
-    ['Kuch nahi, mummy', 'Bond -5', () => { bondAdd(-5); beat2(); }]
+    ['☕ Chai', 'Chai Points · steady focus', () => { G.cur = 'chai'; G.sips = 3; momMood('☕'); beat2(); }],
+    ['⚡ Coffee', 'Coffee Points · abhi spike, baad mein crash', () => { G.cur = 'coffee'; G.sips = 3; G.p += 25; momMood('⚡'); beat2(); }],
+    ['Kuch nahi, mummy', 'Bond -5', () => { bondAdd(-5); momMood('😔', true); beat2(); }]
   ]);
 }
 function beat2() {
   say('MUMMY', 'Khaana lagaun?');
   setChips([
-    ['Haan mummy', 'Bond +10 · pet full', () => { bondAdd(10); G.hunger = 100; G.hungerRate = 0.5; startNight(); }],
-    ['Nahi khana kuch, pareshan mat karo', '+10 sec zyada coding time!', () => { bondAdd(-15); G.foodSkipped = true; G.hunger = 70; G.hungerRate = 2; G.quiet = T.quiet + 10; startNight(); }],
-    ['Mummy baad mein', 'Bond -5 · aadha pet', () => { bondAdd(-5); G.hunger = 50; G.hungerRate = 0.8; startNight(); }]
+    ['Haan mummy', 'Bond +10 · pet full', () => { bondAdd(10); G.hunger = 100; G.hungerRate = 0.5; momMood('❤️'); leave('Mummy: "Shabaash. Ab kaam kar, par jaldi sona."'); }],
+    ['Nahi khana kuch, pareshan mat karo', '+10 sec zyada coding time!', () => { bondAdd(-15); G.foodSkipped = true; G.hunger = 70; G.hungerRate = 2; G.quiet = T.quiet + 10; momMood('😤', true); leave('Mummy: "Theek hai. Bhookh lage to mat bolna."'); }],
+    ['Mummy baad mein', 'Bond -5 · aadha pet', () => { bondAdd(-5); G.hunger = 50; G.hungerRate = 0.8; momMood('🙄', true); leave('Mummy: "Baad mein, baad mein... thanda ho jayega."'); }]
   ]);
 }
+// Mom's parting line, then the night starts. Short so replay stays instant.
+function leave(line) { chips.innerHTML = ''; $('#skip').classList.add('hide'); say('MUMMY', line.replace(/^Mummy: /, '').replace(/"/g, '')); setTimeout(() => { if (G.mode === 'intro') startNight(); }, 1100); }
 $('#skip').onclick = () => { A.tap(); G.cur = null; G.sips = 0; G.bond = 50; G.hunger = 50; G.hungerRate = 0.8; startNight(); };
 
 /* ---------------- night ---------------- */
@@ -325,9 +328,17 @@ function momCaught() {
   momEnd(); G.chappal++; G.p -= 25; bondAdd(-10); A.bad(); vib(220); shake();
   cutin('<span>चप्पल काउंट ' + G.chappal + '/3</span>', 'mom');
   const n = G.chappal;
-  const fin = () => { if (n >= 3) end('chappal'); else toast('Mummy: "Raat ke 2 baje LAPTOP?!"'); };
-  if (playClip('burst', { rate: 1.35, after: fin })) setTimeout(() => { if (G.mode === 'night') { callout('चप्पल!'); punch(); A.boom(); } }, 700);
-  else { callout('चप्पल!'); flash('red'); setTimeout(fin, 600); }
+  if (!playClip('burst', { rate: 1.4, after: () => chappalHit(n) })) chappalHit(n);
+}
+
+// The thrown chappal arrives in the room and lands on the dev: this is what connects the clip to the game.
+function chappalHit(n) {
+  if (G.mode !== 'night') return;
+  const f = document.createElement('div'); f.className = 'flyer'; f.textContent = '🩴'; scene.append(f); G.frozen = true;
+  setTimeout(() => {
+    f.remove(); G.frozen = false; callout('चप्पल!'); punch(); flash('red'); speed(350); A.boom(); vib(180); emote('💫');
+    if (n >= 3) setTimeout(() => end('chappal'), 500); else toast('Mummy: "Raat ke 2 baje LAPTOP?!"');
+  }, 250);
 }
 
 /* ---- Doomscrolling ---- */
@@ -538,7 +549,7 @@ const ENDINGS = {
 function end(kind) {
   if (G.ended) return; G.ended = true; G.mode = 'over'; G.endKind = kind; setCoding(false);
   const go = () => { clearNight(); showResult(kind); };
-  if (kind === 'chappal') impact('चप्पल!', 'chappal', go);
+  if (kind === 'chappal') impact('चप्पल!', null, go);
   else if (kind === 'kal') { A.bad(); shake(); stage.classList.add('ink'); callout('कल पक्का...'); setTimeout(go, 900); }
   else { A.win(); flash('gold'); callout('8:00 AM!'); setTimeout(go, 800); }
 }
