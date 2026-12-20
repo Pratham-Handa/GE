@@ -273,7 +273,7 @@ function tick(dt) {
     G.batt.t += dt; G.batt.beepT -= dt; if (G.batt.beepT <= 0) { G.batt.beepT = 0.7; A.beep(); }
     if (G.batt.t >= T.battWindow && !G.mom && !G.throw) { /* never black out mid Mom sequence */ endBatt(); G.p -= 20; G.blackout = T.blackout; A.bad(); shake(); setCoding(false); }
   }
-  if (G.delivery > 0) { G.delivery -= dt; if (G.delivery <= 0) riderCall(); }
+  if (G.delivery > 0 && live) { G.delivery -= dt; if (G.delivery <= 0) { if (G.game || G.mom || G.throw) G.delivery = 0.5; else riderCall(); } }
   if (G.eatAt && G.t >= G.eatAt) { G.eatAt = 0; G.hunger = 100; bondAdd(-5); A.good(); toast('Bahar ka khaana. Mummy ne dekh liya. Bond -5'); G.food = null; }
   if (G.boss && live) bossTick(dt);
   if (G.game && live) gameTick(dt);
@@ -283,7 +283,7 @@ function tick(dt) {
 
   G.p = Math.min(100, G.p); if (DEBUG && Q.has('god')) G.p = Math.max(G.p, 30); // debug only: ?god=1
   if (G.p <= 0) { G.p = 0; return end('kal'); }
-  if (G.t >= T.night) end(G.bond >= 60 ? 'home' : 'silent');
+  if (G.t >= T.night && !G.frozen && !G.mom && !G.throw) end(G.bond >= 60 ? 'home' : 'silent'); // the clock cannot rescue you mid Mom sequence
 }
 
 /* Scheduler. Difficulty ramps two ways: the gap between problems shrinks, and more may run at once.
@@ -339,6 +339,7 @@ function lampTap() {
 }
 function doorTap() { toast(G.mom ? 'Darwaza lock nahi hota! LAMP band karo!' : 'Darwaza band hai. Abhi ke liye.'); }
 function momBurst() {
+  if (G.game) gameEnd(); if (G.reels) { G.reels = null; $('#reels').classList.add('hide'); }
   momEnd(); A.bad(); vib(120); cutin('<span>LAPTOP?! IS WAQT?!</span>', 'mom');
   if (!playClip('burst', { rate: 1.4, after: throwChappal })) throwChappal();
 }
@@ -362,7 +363,7 @@ function throwTick(dt) {
 }
 function chappalHit() {
   if (G.mode !== 'night') return;
-  G.chappal++; G.p -= 25; bondAdd(-10);
+  G.chappal++; G.p -= 25; bondAdd(-10); G.mode = 'dying'; setCoding(false);
   emote('💫'); impact('चप्पल!', null, () => end('chappal'), 'red'); // one missed parry ends the night
 }
 
@@ -413,7 +414,7 @@ function kalCall() {
   if (G.call) return;
   G.call = { kind: 'kal', t: 0, ringT: 0 }; $('#phoneScr').textContent = 'BUNTY';
   showCall('📞 Bunty · Kalorant squad', '"Bhai bas ek game!"', [
-    ['Accept', () => { endCall(); G.kal++; bondAdd(-8); gameStart(); }, 'ok'],
+    ['Accept', () => { if (G.mom || G.throw) return toast('Abhi nahi! Mummy aa rahi hai!'); endCall(); G.kal++; bondAdd(-8); gameStart(); }, 'ok'],
     ['Decline', () => { endCall(); bondAdd(-3); toast('Bunty: "Noob." Bond -3'); }, 'go']
   ]);
 }
