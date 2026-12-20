@@ -366,7 +366,7 @@ button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulati
 #bedTitle{position:absolute;left:0;right:0;top:calc(4% + env(safe-area-inset-top,0px));text-align:center;font:800 4cqw var(--body);color:var(--haldi);pointer-events:none!important;text-shadow:0 0 2cqw #000}
 #tut{z-index:5}#tut .card small{font:800 2.8cqw var(--body);color:var(--haldi);opacity:.8}
 #tut .card p{font-size:3.9cqw;line-height:1.3}
-.row2{display:flex;gap:2cqw;width:100%}.row2 .ghost{font-size:3.5cqw}
+.row2{display:flex;gap:2cqw;width:100%}.row2 .ghost{font-size:3.5cqw}.socials a{display:flex;align-items:center;justify-content:center;color:var(--paper);text-decoration:none}
 #splash{z-index:10;cursor:pointer}
 #splash h1{font-size:21cqw}
 #qrBox{margin-top:9cqw;background:var(--paper);color:var(--ink);padding:3cqw 3cqw 2cqw;border:.9cqw solid var(--ink);outline:.5cqw solid var(--paper);box-shadow:1.4cqw 1.8cqw 0 var(--sindoor);transform:rotate(2deg);text-align:center}
@@ -465,6 +465,7 @@ button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulati
     <div id="rName"><input id="nameIn" maxlength="12" placeholder="Naam likho" autocomplete="off" enterkeyhint="done"><button id="btnSubmit">🏆 Board pe daalo</button></div>
     <button class="big" id="btnReplay">EK AUR RAAT</button>
     <button class="ghost" id="btnShare">Share karo</button>
+    <div class="row2 socials"><a class="ghost" href="https://github.com/Pratham-Handa" target="_blank" rel="noopener noreferrer">GitHub</a><a class="ghost" href="https://www.linkedin.com/in/pratham-handa/" target="_blank" rel="noopener noreferrer">LinkedIn</a></div>
   </div>
   <div id="board" class="screen solid hide"><h1>Raat ke Raja</h1><div id="boardSrc"></div><ol id="boardList"></ol>
     <button class="big" id="btnBoardPlay">KHELO</button><button class="ghost" id="btnBoardBack">Wapas</button></div>
