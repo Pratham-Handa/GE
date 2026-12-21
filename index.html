@@ -366,7 +366,11 @@ button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulati
 #bedTitle{position:absolute;left:0;right:0;top:calc(4% + env(safe-area-inset-top,0px));text-align:center;font:800 4cqw var(--body);color:var(--haldi);pointer-events:none!important;text-shadow:0 0 2cqw #000}
 #tut{z-index:5}#tut .card small{font:800 2.8cqw var(--body);color:var(--haldi);opacity:.8}
 #tut .card p{font-size:3.9cqw;line-height:1.3}
-.row2{display:flex;gap:2cqw;width:100%}.row2 .ghost{font-size:3.5cqw}#boardTabs{margin-bottom:1cqw}#boardTabs .ghost{margin-top:0;min-height:9cqw}#boardTabs .ghost.on{background:var(--haldi);color:var(--ink);border-color:var(--haldi)}
+.row2{display:flex;gap:2cqw;width:100%}.row2 .ghost{font-size:3.5cqw}#boardTabs{margin-bottom:1cqw}#boardTabs .ghost,#diffRow .ghost{margin-top:0;min-height:9cqw}#diffRow{margin-bottom:1.6cqw}
+#diffRow .ghost{font-size:3.6cqw;letter-spacing:.2cqw}.ghost.on{background:var(--haldi);color:var(--ink);border-color:var(--haldi)}
+#chkEndless{display:flex;align-items:center;justify-content:center;gap:2cqw;font-size:3.5cqw;margin-top:0;margin-bottom:2.4cqw}
+#chkEndless .box{width:4.6cqw;height:4.6cqw;border:.5cqw solid currentColor;display:inline-block;position:relative;flex:none}
+#chkEndless.on .box::after{content:'';position:absolute;left:.9cqw;top:-.2cqw;width:1.4cqw;height:3cqw;border:solid currentColor;border-width:0 .7cqw .7cqw 0;transform:rotate(40deg)}
 .socials a{display:flex;align-items:center;justify-content:center;color:var(--paper);text-decoration:none}
 #splash{z-index:10;cursor:pointer}
 #splash h1{font-size:21cqw}
@@ -457,8 +461,9 @@ button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulati
     <div class="grow"></div>
     <div class="how"><b>11:30 PM.</b> Deadline subah <b>8 baje</b>. Ghar tumhare against hai.<br>
       💻 <b>Laptop dabake rakho</b> = code<br>✨ Jo <b>chamke</b>, use tap karo<br>💡 Mummy ke kadam sunai dein: <b>lamp band</b>, so jao<br>🩴 Chappal ud ke aaye: <b>tap = PARRY</b>. Miss = game over</div>
+    <div class="row2" id="diffRow"><button class="ghost" data-d="easy">EASY</button><button class="ghost" data-d="medium">MEDIUM</button><button class="ghost" data-d="hard">HARD</button></div>
+    <button class="ghost" id="chkEndless" role="checkbox" aria-checked="false"><i class="box"></i>♾ Endless Raat · subah kabhi nahi</button>
     <button class="big" id="btnStart">SHURU KARO</button>
-    <button class="ghost" id="btnEndless">♾ ENDLESS RAAT · subah kabhi nahi</button>
     <div class="row2"><button class="ghost" id="btnBoard">🏆 Leaderboard</button><button class="ghost" id="btnHow">❓ Kaise khelein</button></div>
   </div>
   <div id="result" class="screen hide"><img class="bg" id="rBg" alt="" draggable="false">

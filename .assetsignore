@@ -4,6 +4,7 @@
 wrangler.jsonc
 files
 promo
+reel
 _ref
 Kal-Pakka-review
 README.md
@@ -12,3 +13,5 @@ assets/*.png
 assets/previews
 node_modules
 .wrangler
+Edit Assets
+edit taste

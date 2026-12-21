@@ -26,13 +26,21 @@ const T = {
   bossHits: 10, bossTime: 13, hungerLow: 30, hungerDrain: 2, delivery: 15,
   bossEvery: 60 // endless mode: the usage-limit boss comes back this many seconds after each fight
 };
-let ENDLESS = false; // set by the title buttons; copied into G.endless at the start of every run
+// Difficulty presets (Medium is the original tuning). mult scales the final score so harder runs rank higher.
+const DIFFS = {
+  easy:   { name: 'Easy',   mult: 0.7, drain: 0.75, gain: 1.15, gap: 1.4,  cap: -1, throw: 0.3,   boss: -2, hunger: 0.7 },
+  medium: { name: 'Medium', mult: 1,   drain: 1,    gain: 1,    gap: 1,    cap: 0,  throw: 0,     boss: 0,  hunger: 1 },
+  hard:   { name: 'Hard',   mult: 1.3, drain: 1.25, gain: 0.9,  gap: 0.75, cap: 1,  throw: -0.15, boss: 2,  hunger: 1.3 }
+};
+let DIFF = 'medium', ENDLESS = false; // chosen on the title screen; copied into G at the start of every run
+try { const d = localStorage.getItem('kp_diff'); if (DIFFS[d]) DIFF = d; ENDLESS = localStorage.getItem('kp_endless') === '1'; } catch (e) {}
 
 const $ = s => document.querySelector(s);
 const stage = $('#stage'), scene = $('#scene');
 const Q = new URLSearchParams(location.search);
 const DEBUG = Q.has('debug'), SHEET = Q.has('sheet');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const D = () => DIFFS[G.diff] || DIFFS.medium;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
 
@@ -165,7 +173,7 @@ function playClip(name, o) {
 function newG() {
   return {
     mode: 'title', t: 0, ts: 1, p: T.start, hunger: 100, hungerRate: 0.5, bond: 60, cur: null, sips: 0, foodSkipped: false,
-    quiet: T.quiet, chappal: 0, parries: 0, dop: 0, kal: 0, bossDead: false, bossDone: false, bossKills: 0, bossAt: T.bossAt, endless: ENDLESS,
+    quiet: T.quiet, chappal: 0, parries: 0, dop: 0, kal: 0, bossDead: false, bossDone: false, bossKills: 0, bossAt: T.bossAt, endless: ENDLESS, diff: DIFF,
     coding: false, hidden: false, frozen: false, busy: 0, blackout: 0, boost: 0, crashed: false,
     mom: null, reels: null, call: null, wifi: null, batt: null, boss: null, food: null, delivery: 0, eatAt: 0,
     throw: null, tut: 0, next: 0, seq: 0, last: '', ended: false, held: false, keyT: 0, submitted: false, score: 0
@@ -249,15 +257,15 @@ function tick(dt) {
   G.t += dt;
   const can = G.coding && !blocked();
   if (can) {
-    if (!G.wifi) G.p += T.gain * (G.boost > 0 ? 1.8 : 1) * dt;
+    if (!G.wifi) G.p += T.gain * D().gain * (G.boost > 0 ? 1.8 : 1) * dt;
     G.keyT -= dt; if (G.keyT <= 0) { G.keyT = 0.11; A.key(); bit(); }
-  } else if (!G.frozen) G.p -= T.drain * (1 + Math.min(G.t, 240) / T.night * 0.6) * dt; // drain keeps climbing in endless, capped at 4 min
+  } else if (!G.frozen) G.p -= T.drain * D().drain * (1 + Math.min(G.t, 240) / T.night * 0.6) * dt; // drain keeps climbing in endless, capped at 4 min
   if (G.cur === 'chai') G.p += 1.2 * dt;
   if (G.boost > 0) G.boost -= dt;
   if (G.busy > 0) G.busy -= dt;
   if (G.blackout > 0) { G.blackout -= dt; if (G.blackout <= 0) toast('Laptop wapas on. Phew.'); }
 
-  if (!(G.fed && G.t < T.fedGrace)) G.hunger = Math.max(0, G.hunger - G.hungerRate * dt); // Mummy's food holds for the first 40 sec
+  if (!(G.fed && G.t < T.fedGrace)) G.hunger = Math.max(0, G.hunger - G.hungerRate * D().hunger * dt); // Mummy's food holds for the first 40 sec
   if (G.hunger < T.hungerLow) G.p -= T.hungerDrain * dt;
 
   if (G.cur === 'coffee' && !G.crashed && G.t >= 40) { // coffee crash: extra interruption
@@ -297,8 +305,8 @@ const ORDER = ['wifi', 'mom', 'reels', 'battery', 'call'];
 const ramp = () => clamp(G.t / T.bossAt, 0, 1);
 // Endless only: after the classic ramp tops out (75s) it keeps tightening for another 2 minutes, then holds.
 const late = () => (G.endless ? clamp((G.t - T.bossAt) / 120, 0, 1) : 0);
-const gap = () => T.gapStart + (T.gapEnd - T.gapStart) * ramp() - 1.2 * late() + rnd(-0.4, 0.4);
-const cap = () => (G.t < 25 ? 1 : G.t < 55 ? 2 : G.endless && G.t >= 150 ? 4 : 3);
+const gap = () => (T.gapStart + (T.gapEnd - T.gapStart) * ramp() - 1.2 * late() + rnd(-0.4, 0.4)) * D().gap;
+const cap = () => Math.max(1, (G.t < 25 ? 1 : G.t < 55 ? 2 : G.endless && G.t >= 150 ? 4 : 3) + D().cap);
 const foodModal = () => !!(G.food && ['apps', 'cash', 'paid'].includes(G.food.stage));
 function active() { return (G.mom || G.throw ? 1 : 0) + (G.reels ? 1 : 0) + (G.call ? 1 : 0) + (G.wifi ? 1 : 0) + (G.batt ? 1 : 0) + (G.boss ? 1 : 0) + (foodModal() ? 1 : 0) + (G.game ? 1 : 0); }
 function canSpawn(k) {
@@ -363,7 +371,7 @@ function throwChappal() {
   toast('CHAPPAL AA RAHI HAI! TAP = PARRY!');
 }
 function throwTick(dt) {
-  const th = G.throw; th.t += dt; const k = Math.min(1, th.t / (T.throwTime + 0.2 - 0.5 * ramp() - 0.15 * late())); // faster throws late in the night
+  const th = G.throw; th.t += dt; const k = Math.min(1, th.t / Math.max(0.55, T.throwTime + 0.2 - 0.5 * ramp() - 0.15 * late() + D().throw)); // faster throws late in the night
   th.el.style.left = (55 - 9 * k) + '%'; th.el.style.top = (17 + 27 * k) + '%';
   th.el.style.transform = 'translate(-50%,-50%) scale(' + (0.6 + 0.7 * k) + ') rotate(' + (k * 400) + 'deg)';
   if (k >= 1) { th.el.remove(); G.throw = null; chappalHit(); }
@@ -540,7 +548,7 @@ function chaiTap() {
 
 /* ---- Usage-limit boss (final 15 sec) ---- */
 function bossStart() {
-  G.boss = { t: 0, hits: 0, sp: 0, need: Math.min(16, T.bossHits + 2 * G.bossKills) }; // endless: each rematch needs 2 more bugs
+  G.boss = { t: 0, hits: 0, sp: 0, need: Math.min(16, T.bossHits + D().boss + 2 * G.bossKills) }; // endless: each rematch needs 2 more bugs
   const bar = document.createElement('div'); bar.id = 'bossBar';
   bar.innerHTML = '<b>TOKEN-KSHAYA</b>5 hour cooldown · bugs maaro!<div id="bossHp">' + '<i></i>'.repeat(G.boss.need) + '</div>';
   $('#bugs').append(bar); cutin('टोकन-क्षय!', 'red'); A.bad(); shake();
@@ -603,7 +611,7 @@ $('#appC').onclick = () => pickApp('Chiwgy');
 
 /* ---------------- render ---------------- */
 let iconKey = '';
-function liveScore() { return Math.max(0, Math.floor(G.t) * 10 + G.dop + G.parries * 150 + G.bossKills * 300 + G.kal * 50 - G.chappal * 100); }
+function liveScore() { return Math.max(0, Math.round((Math.floor(G.t) * 10 + G.dop + G.parries * 150 + G.bossKills * 300 + G.kal * 50 - G.chappal * 100) * D().mult)); }
 function render() {
   if (G.mode !== 'night' && G.mode !== 'tut') return;
   const c = fmtClock(G.t); $('#clock').innerHTML = c.hm + '<small>' + c.ap + '</small>';
@@ -665,8 +673,10 @@ function showResult(kind) {
     ['Perfect parry ×' + G.parries, G.parries * 150], ['Boss' + (G.endless ? ' ×' + G.bossKills : ''), G.bossKills * 300], ['Dopamine', G.dop],
     ['Kalorant ×' + G.kal, G.kal * 50], ['Chappal ×' + G.chappal, -G.chappal * 100], ['Ending bonus', e.bonus]
   ];
+  const base = rows.reduce((s, r) => s + r[1], 0), dm = D().mult;
+  if (dm !== 1) rows.push([D().name + ' mode ×' + dm, Math.round(base * (dm - 1))]); // harder runs earn more, easier ones less
   G.score = Math.max(0, rows.reduce((s, r) => s + r[1], 0)); G.timeStr = G.endless ? c.hm : c.hm + ' ' + c.ap; BOARD = G.endless ? 'endless' : 'classic';
-  $('#rBg').src = e.img; $('#rKick').textContent = G.endless ? 'ENDLESS RAAT · ' + e.kick : e.kick; $('#rTitle').textContent = e.name;
+  $('#rBg').src = e.img; $('#rKick').textContent = (G.endless ? 'ENDLESS · ' : '') + D().name.toUpperCase() + ' · ' + e.kick; $('#rTitle').textContent = e.name;
   $('#rLine').textContent = e.line + (G.endless ? ' (Survived ' + G.timeStr + ')' : ' (' + G.timeStr + ')');
   const st = $('#rStats'); st.innerHTML = '';
   rows.forEach(r => { const d = document.createElement('div'); const b = document.createElement('b'); b.textContent = (r[1] > 0 ? '+' : '') + r[1]; d.append(r[0], b); st.append(d); });
@@ -675,7 +685,7 @@ function showResult(kind) {
   let n = 0; const target = G.score, el = $('#rScore'); const step = () => { n = Math.min(target, n + Math.max(7, target / 40)); el.textContent = Math.floor(n); if (n < target) requestAnimationFrame(step); }; step();
 }
 function shareText() {
-  return (G.endless ? 'I survived ' + G.timeStr + ' in Endless Raat' : 'I survived till ' + G.timeStr) + '. Ending: ' + ENDINGS[G.endKind].name + '. Score: ' + G.score;
+  return (G.endless ? 'I survived ' + G.timeStr + ' in Endless Raat' : 'I survived till ' + G.timeStr) + ' [' + D().name + ']. Ending: ' + ENDINGS[G.endKind].name + '. Score: ' + G.score;
 }
 
 // Two boards: the classic 90 second night and Endless Raat. Scores are not comparable, so each has its own list.
@@ -723,12 +733,19 @@ $('#tabEndless').onclick = () => { A.tap(); BOARD = 'endless'; openBoard(G.entry
 
 /* ---------------- buttons ---------------- */
 function begin() { A.init(); primeClips(); A.tap(); startIntro(); }
-$('#btnStart').onclick = () => { ENDLESS = false; begin(); };
-$('#btnEndless').onclick = () => { ENDLESS = true; begin(); };
+function paintMode() {
+  document.querySelectorAll('#diffRow [data-d]').forEach(b => b.classList.toggle('on', b.dataset.d === DIFF));
+  const c = $('#chkEndless'); c.classList.toggle('on', ENDLESS); c.setAttribute('aria-checked', ENDLESS ? 'true' : 'false');
+}
+function setMode(d, e) { DIFF = d; ENDLESS = e; try { localStorage.setItem('kp_diff', d); localStorage.setItem('kp_endless', e ? '1' : '0'); } catch (x) {} paintMode(); }
+document.querySelectorAll('#diffRow [data-d]').forEach(b => { b.onclick = () => { A.tap(); setMode(b.dataset.d, ENDLESS); }; });
+$('#chkEndless').onclick = () => { A.tap(); setMode(DIFF, !ENDLESS); };
+paintMode();
+$('#btnStart').onclick = begin;
 $('#btnReplay').onclick = begin;        // replay keeps whichever mode you just played
-$('#btnBoardPlay').onclick = () => { ENDLESS = BOARD === 'endless'; begin(); }; // KHELO plays the mode whose board you are looking at
+$('#btnBoardPlay').onclick = () => { setMode(DIFF, BOARD === 'endless'); begin(); }; // KHELO plays the mode whose board you are looking at
 $('#btnBoard').onclick = () => { A.init(); openBoard(); };
-$('#btnHow').onclick = () => { try { localStorage.removeItem('kp_tut'); } catch (e) {} ENDLESS = false; begin(); };
+$('#btnHow').onclick = () => { try { localStorage.removeItem('kp_tut'); } catch (e) {} begin(); };
 /* opening cinematic: drop assets/intro.mp4 in and it plays after the first tap, then the title shows */
 const introV = $('#introV'); let introOk = false;
 introV.addEventListener('loadeddata', () => { introOk = true; }); introV.addEventListener('error', () => { introOk = false; }); introV.src = 'assets/intro.mp4';
